@@ -1,33 +1,100 @@
 import CarouselFeatured from "@/components/CarouselFeatured";
 import { CarouselSpacing } from "@/components/CarouselSpacing";
+import DealsSection from "@/components/deals-section";
 import Footer from "@/components/footer";
+import HeroSlider, { HeroSlide } from "@/components/hero-slider";
 import TitleHeader from "@/components/title-header";
-import Billboard from "@/components/ui/billboard";
 import Container from "@/components/ui/container";
-import { getAllProducts, getCategories } from "@/lib/apiCalls";
-import { Product } from "@/types";
+import { listCategories, listBillboards } from "@/lib/services/catalog-service";
+import { listProducts } from "@/lib/services/product-service";
+import { getLiveDeals } from "@/lib/services/deal-service";
+import type { Deal } from "@/types";
+
+// Rendered per-request so fresh catalog/deals show without a rebuild. Data is
+// read DIRECTLY through the service layer (no self-HTTP), so SSR works
+// regardless of NEXT_PUBLIC_API_URL.
+export const dynamic = "force-dynamic";
+
+async function safe<T>(p: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await p;
+  } catch {
+    return fallback;
+  }
+}
 
 const HomePage = async () => {
-  const category = await getCategories();
-  const products = await getAllProducts();
+  const [categories, billboards, featuredPage, rawDeals] = await Promise.all([
+    safe(listCategories(true), [] as Awaited<ReturnType<typeof listCategories>>),
+    safe(listBillboards(true), [] as Awaited<ReturnType<typeof listBillboards>>),
+    safe(listProducts({ limit: 9, featured: true, dealsOnly: undefined }), {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    } as Awaited<ReturnType<typeof listProducts>>),
+    safe(getLiveDeals(), [] as Awaited<ReturnType<typeof getLiveDeals>>),
+  ]);
 
-  const featuredProducts = products.filter(
-    (product: Product) => product.featured
-  );
+  const categoryById = new Map<string, (typeof categories)[number]>();
+  categories.forEach((c) => categoryById.set(c.id, c));
+
+  const slides: HeroSlide[] = billboards.map((b) => {
+    const cat = b.categoryId ? categoryById.get(b.categoryId) : undefined;
+    return {
+      id: b.id,
+      imageURL: b.imageURL,
+      href: cat ? `/shop/${cat.category}` : "/shop",
+      label: cat ? cat.category : null,
+    };
+  });
+
+  // Map Prisma deals → client Deal shape (Date → ISO string) for DealsSection.
+  const deals: Deal[] = rawDeals.map((d) => ({
+    id: d.id,
+    title: d.title,
+    description: d.description,
+    image: d.image,
+    type: d.type,
+    value: d.value,
+    targetType: d.targetType,
+    productIds: d.productIds,
+    categoryIds: d.categoryIds,
+    buyX: d.buyX,
+    getY: d.getY,
+    startAt: d.startAt.toISOString(),
+    endAt: d.endAt.toISOString(),
+    active: d.active,
+  }));
+
+  const featuredProducts = featuredPage.items;
 
   return (
     <>
       <Container>
-        <Billboard />
+        <HeroSlider slides={slides} />
       </Container>
-      <TitleHeader title="Top Category" url="/shop" />
-      <CarouselSpacing data={category} />
-      <div className="mb-24">
-        <TitleHeader title="Featured Products" url="/featured" />
-        {featuredProducts.length > 0 && (
+
+      {categories.length > 0 && (
+        <>
+          <TitleHeader title="Top Category" url="/shop" />
+          <CarouselSpacing data={categories} />
+        </>
+      )}
+
+      {deals.length > 0 && (
+        <div className="mt-6">
+          <TitleHeader title="Deals & Offers" url="/deals" />
+          <DealsSection data={deals} />
+        </div>
+      )}
+
+      {featuredProducts.length > 0 && (
+        <div className="mb-24 mt-6">
+          <TitleHeader title="Featured Products" url="/featured" />
           <CarouselFeatured data={featuredProducts} />
-        )}
-      </div>
+        </div>
+      )}
+
       <Footer />
     </>
   );

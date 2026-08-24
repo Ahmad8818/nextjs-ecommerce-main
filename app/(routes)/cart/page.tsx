@@ -34,8 +34,8 @@ const CartPage = () => {
           <div className="lg:grid lg:grid-cols-12 lg:items-start gap-x-12">
             <div className="lg:col-span-7">
               <ul>
-                {cart.items.map((item, index) => (
-                  <CartItem key={index} data={item} />
+                {cart.items.map((item) => (
+                  <CartItem key={item.key} data={item} />
                 ))}
               </ul>
             </div>

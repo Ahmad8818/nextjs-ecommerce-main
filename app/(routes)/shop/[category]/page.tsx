@@ -1,54 +1,30 @@
-import filteredData from "@/app/utils/filteredData";
-import ProductCard from "@/components/ui/product-card";
+import ProductGrid from "@/components/store/product-grid";
 import { siteConfig } from "@/config/site";
-import { getCategoryProducts } from "@/lib/apiCalls";
-import { Product } from "@/types";
 import { type Metadata } from "next";
+
+const titleCase = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export async function generateMetadata({
   params,
 }: {
   params: { category: string };
 }): Promise<Metadata> {
-  const data = await getCategoryProducts(params.category);
-  if (!data || data.length <= 0)
-    return {
-      title: "Kemal Store",
-      description: "E-ecommerce, selling products, and new productivity",
-    };
-
+  const name = decodeURIComponent(params.category);
+  const title = titleCase(name);
   return {
-    title: `${
-      data[0]?.category[0]?.toUpperCase() + data[0]?.category.slice(1)
-    } | ${siteConfig.name}`,
-    description: data[0]?.description,
+    title: `${title} | ${siteConfig.name}`,
+    description: `Shop ${title} at ${siteConfig.name}.`,
   };
 }
 
-const SearchPage = async ({
-  params,
-  searchParams,
-}: {
-  params: { category: string };
-  searchParams: { [key: string]: string | string[] | undefined };
-}) => {
-  const data = await getCategoryProducts(params.category);
-
-  let filtered: Product[] | undefined;
-
-  if (searchParams.sort || searchParams.price) {
-    filtered = filteredData(searchParams, data);
-  }
-
+const CategoryPage = ({ params }: { params: { category: string } }) => {
+  const category = decodeURIComponent(params.category);
   return (
-    <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4">
-        {(filtered || data)?.map((product: Product) => (
-          <ProductCard key={product.id} data={product} />
-        ))}
-      </div>
-    </>
+    <ProductGrid
+      category={category}
+      emptyMessage={`No products in "${titleCase(category)}" yet.`}
+    />
   );
 };
 
-export default SearchPage;
+export default CategoryPage;

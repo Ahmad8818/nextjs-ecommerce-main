@@ -1,65 +1,37 @@
 "use client";
 import { Card, CardContent } from "../ui/card";
-import axios from "axios";
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { Billboard } from "@/types";
-import LoadingSkeleton from "../loading-skeleton";
 import { Button } from "../ui/button";
 
 type CardProps = {
-  billboard: string;
+  image?: string | null;
   category: string;
 };
 
-const CardItem = ({ billboard, category }: CardProps) => {
-  const [billboards, setBillboards] = useState<Billboard>();
+const titleCase = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      const data = await axios.get(`/api/billboards/edit/${billboard}`);
-      setBillboards(data.data);
-    };
-    fetchData();
-  }, [billboard]);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  if (!isMounted) {
-    return null;
-  }
-
-
+const CardItem = ({ image, category }: CardProps) => {
   return (
     <Card>
-      <CardContent className="flex aspect-square justify-center relative ">
-        {billboards?.imageURL ? (
-          <>
-            <Image
-              src={billboards?.imageURL}
-              style={{
-                width: "100%",
-                height: "100%",
-                borderRadius: "5px",
-              }}
-              fill
-              alt="Image"
-              sizes="any"
-            />
-            <div className="absolute left-8 bottom-8 flex gap-2 flex-col w-24">
-              <p className="text-black font-bold text-2xl">
-                {category[0].toUpperCase() + category.slice(1)}
-              </p>
-              <Button>Shop</Button>
-            </div>
-          </>
+      <CardContent className="flex aspect-square justify-center relative overflow-hidden rounded-md">
+        {image ? (
+          <Image
+            src={image}
+            style={{ borderRadius: "5px" }}
+            fill
+            alt={category}
+            className="object-cover"
+            sizes="(max-width: 768px) 100vw, 33vw"
+          />
         ) : (
-          <LoadingSkeleton />
+          <div className="absolute inset-0 bg-gradient-to-br from-neutral-100 to-neutral-200" />
         )}
+        <div className="absolute left-8 bottom-8 flex gap-2 flex-col w-24">
+          <p className="text-black font-bold text-2xl capitalize drop-shadow-sm">
+            {titleCase(category)}
+          </p>
+          <Button>Shop</Button>
+        </div>
       </CardContent>
     </Card>
   );

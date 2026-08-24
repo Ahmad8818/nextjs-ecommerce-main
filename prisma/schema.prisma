@@ -104,6 +104,7 @@ model User {
   clerkUserId   String? // uniqueness enforced in app (optional-unique breaks MongoDB null index)
   emailVerified Boolean      @default(false)
   role          Role         @default(USER)
+  tokenVersion  Int          @default(0) // bumped to invalidate existing sessions
 
   addresses          Address[]
   orders             Order[]
@@ -113,7 +114,6 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  @@index([email])
   @@index([role])
   @@index([clerkUserId])
 }
@@ -161,6 +161,9 @@ model Product {
   title        String
   description  String
   imageURLs    String[]
+  // Parallel to imageURLs — Cloudinary public_ids for deletion/replacement.
+  // Scalar list; legacy docs without it read as []. (Cloudinary Rules / MR-4)
+  imagePublicIds String[]
   category     String
   categoryId   String
   price        Float
@@ -205,7 +208,6 @@ model ProductVariant {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@index([productId])
-  @@index([sku])
   @@index([active])
 }
 
@@ -345,6 +347,9 @@ model Order {
   customerEmail     String?
   customerPhone     String?
   stripeSessionId   String?
+  // App-enforced idempotency for order creation (client-generated key). Optional
+  // for legacy docs; new orders always set it. Guards double-submit (Order Rules).
+  idempotencyKey    String?
 
   payment       Payment?
   statusHistory OrderStatusHistory[]
@@ -358,6 +363,7 @@ model Order {
   @@index([paymentStatus])
   @@index([createdAt])
   @@index([orderNumber])
+  @@index([idempotencyKey])
 }
 
 model OrderItem {

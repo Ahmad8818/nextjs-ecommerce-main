@@ -1,23 +1,28 @@
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { requireAdmin } from "@/lib/authz";
+import {
+  uploadImage,
+  assertValidImage,
+  deleteByPublicId,
+} from "@/lib/cloudinary";
+import { badRequest, fromZod, ok, serverError } from "@/lib/api-response";
+import { productUpdateSchema } from "@/lib/validations/catalog";
+import { updateProduct } from "@/lib/services/product-service";
 
-export async function GET(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+/** Admin: fetch a product for editing (raw fields + variants + sizes). */
+export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
+
   const { id } = params;
-  const { userId } = auth();
-
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
     const product = await db.product.findUnique({
       where: { id },
-      include: { productSizes: true },
+      include: {
+        variants: { orderBy: { createdAt: "asc" } },
+        productSizes: { include: { size: true } },
+      },
     });
 
     if (!product) {
@@ -27,115 +32,77 @@ export async function GET(
     return NextResponse.json(product);
   } catch (error) {
     console.error("[PRODUCT_EDIT_GET]", error);
-    return NextResponse.json(
-      { error: "Error getting product" },
-      { status: 500 }
-    );
+    return serverError("Error getting product");
   }
 }
 
-export async function PUT(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+export async function PUT(req: Request, { params }: { params: { id: string } }) {
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
+
   const { id } = params;
-  const { userId } = auth();
-
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
     const formData = await req.formData();
 
-    const title = formData.get("name") as string;
-    const price = formData.get("price") as string;
-    const description = formData.get("description") as string;
-    const category = formData.get("category") as string;
-    const featured = formData.get("isFeatured");
-    const discount = formData.get("discount") as number | null;
-    const isFeaturedBoolean = featured === "on";
-    const files = formData.getAll("image");
+    const rawJson = formData.get("requestData");
+    if (typeof rawJson !== "string") return badRequest("Missing product data");
+    let json: unknown;
+    try {
+      json = JSON.parse(rawJson);
+    } catch {
+      return badRequest("Invalid product data");
+    }
 
-    const sizes = JSON.parse(formData.get("productSizes") as string) as {
-      sizeId: string;
-      name: string;
-    }[];
+    const parsed = productUpdateSchema.safeParse(json);
+    if (!parsed.success) return fromZod(parsed.error);
+    const { removeImagePublicIds = [], ...update } = parsed.data;
 
-    const convPrice = +price;
-
-    // Determine which sizes are new (not already linked to this product)
-    const existingSizes = await db.productSize.findMany({
-      where: { productId: id },
-      select: { id: true },
+    const current = await db.product.findUnique({
+      where: { id },
+      select: { imageURLs: true, imagePublicIds: true },
     });
-    const existingSizeIds = existingSizes.map((item) => item.id);
-    const newSizes = sizes.filter(
-      (item: any) => item.sizeId && !existingSizeIds.includes(item.id)
-    );
+    if (!current) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
-    let priceDiscount: number = 0;
-    if (discount !== null && discount > 0) {
-      const mathDiscount = (discount / 100) * +price;
-      priceDiscount = +price - mathDiscount;
-    }
+    // Keep existing images except those explicitly removed (matched by public_id).
+    const removeSet = new Set(removeImagePublicIds);
+    const keptURLs: string[] = [];
+    const keptPublicIds: string[] = [];
+    (current.imageURLs ?? []).forEach((url, i) => {
+      const pid = current.imagePublicIds?.[i] ?? "";
+      if (pid && removeSet.has(pid)) return; // drop it
+      keptURLs.push(url);
+      keptPublicIds.push(pid);
+    });
 
-    const updateData: {
-      title: string;
-      price: number;
-      description: string;
-      featured: boolean;
-      category: string;
-      finalPrice: number;
-      discount?: number;
-      imageURLs?: string[];
-      productSizes?: {
-        create: { size: { connect: { id: string } }; name: string }[];
-      };
-    } = {
-      featured: isFeaturedBoolean,
-      title,
-      price: convPrice,
-      description,
-      category,
-      finalPrice: priceDiscount,
-      productSizes: {
-        create: newSizes.map((size: any) => ({
-          size: { connect: { id: size.sizeId } },
-          name: size.name,
-        })),
-      },
-    };
-
-    if (discount !== null && discount > 0) {
-      updateData.discount = +discount;
-    }
-
-    // Upload any new images to Cloudinary
-    const newImageURLs: string[] = [];
+    // Upload any newly added images.
+    const files = formData.getAll("files");
     for (const file of Array.from(files)) {
       if (file instanceof File && file.name) {
+        assertValidImage(file);
         const buffer = Buffer.from(await file.arrayBuffer());
-        const secureUrl = await uploadToCloudinary(buffer, "products");
-        newImageURLs.push(secureUrl);
+        const { secureUrl, publicId } = await uploadImage(buffer, "products");
+        keptURLs.push(secureUrl);
+        keptPublicIds.push(publicId);
       }
     }
 
-    if (newImageURLs.length > 0) {
-      updateData.imageURLs = newImageURLs;
+    if (keptURLs.length === 0) {
+      return badRequest("A product must have at least one image");
     }
 
-    const product = await db.product.update({
-      where: { id },
-      data: updateData,
-    });
+    const product = await updateProduct(id, update, keptURLs, keptPublicIds);
 
-    return NextResponse.json({ product, msg: "Successful edit product" });
+    // Best-effort cleanup of removed Cloudinary assets.
+    if (removeImagePublicIds.length) {
+      await Promise.allSettled(removeImagePublicIds.map((pid) => deleteByPublicId(pid)));
+    }
+
+    return ok({ product, msg: "Product updated" });
   } catch (error) {
+    if (error instanceof Error && /image/i.test(error.message)) {
+      return badRequest(error.message);
+    }
     console.error("[PRODUCT_EDIT_PUT]", error);
-    return NextResponse.json(
-      { error: "Error updating product" },
-      { status: 500 }
-    );
+    return serverError("Error updating product");
   }
 }

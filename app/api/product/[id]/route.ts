@@ -1,41 +1,50 @@
 import { db } from "@/lib/db";
-import { deleteFromCloudinary } from "@/lib/cloudinary";
-import { auth } from "@clerk/nextjs";
+import { deleteByPublicId, deleteFromCloudinary } from "@/lib/cloudinary";
+import { requireAdmin } from "@/lib/authz";
+import { getProductDetail } from "@/lib/services/product-service";
 import { NextResponse } from "next/server";
 
 export async function DELETE(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
+
   const { id } = params;
-  const { userId } = auth();
-
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
-    // 1. Collect the product's image URLs before deleting the record
+    // 1. Collect the product's image references before deleting the record
     const product = await db.product.findUnique({
       where: { id },
-      select: { imageURLs: true },
+      select: { imageURLs: true, imagePublicIds: true },
     });
 
-    // 2. Delete related ProductSize records
+    // 2. Delete owned children: legacy size rows + authoritative variants.
+    //    Variants are owned by the product; leaving them behind would orphan
+    //    inventory rows (they'd surface as "(deleted product)"). Order history
+    //    is unaffected — OrderItem snapshots the variant and its variantId
+    //    reference is nullable / release logic guards on a missing variant.
     await db.productSize.deleteMany({ where: { productId: id } });
+    await db.productVariant.deleteMany({ where: { productId: id } });
 
-    // 3. Delete related OrderItem records
-    await db.orderItem.deleteMany({ where: { productId: id } });
+    // 3. Detach the product from historical order items (preserve the order
+    //    snapshot; never hard-delete purchase history). productId is nullable.
+    await db.orderItem.updateMany({
+      where: { productId: id },
+      data: { productId: null },
+    });
 
     // 4. Delete the product record
     await db.product.delete({ where: { id } });
 
-    // 5. Delete images from Cloudinary (non-blocking — best-effort)
-    if (product?.imageURLs?.length) {
-      await Promise.allSettled(
-        product.imageURLs.map((url) => deleteFromCloudinary(url))
-      );
-    }
+    // 5. Delete images from Cloudinary (best-effort). Prefer public_id; fall
+    //    back to URL parsing for legacy records without stored public_ids.
+    const publicIds = product?.imagePublicIds ?? [];
+    const urls = product?.imageURLs ?? [];
+    await Promise.allSettled([
+      ...publicIds.map((pid) => deleteByPublicId(pid)),
+      ...urls.filter((_, i) => !publicIds[i]).map((url) => deleteFromCloudinary(url)),
+    ]);
 
     return NextResponse.json({ message: "Product deleted successfully" });
   } catch (error) {
@@ -54,10 +63,7 @@ export async function GET(
   const { id } = params;
 
   try {
-    const product = await db.product.findUnique({
-      where: { id },
-      include: { productSizes: true },
-    });
+    const product = await getProductDetail(id);
 
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });

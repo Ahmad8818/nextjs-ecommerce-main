@@ -9,6 +9,11 @@ import { usePathname, useRouter } from "next/navigation";
 import ArtTrackIcon from "@mui/icons-material/ArtTrack";
 import GroupIcon from "@mui/icons-material/Group";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
+import PaymentIcon from "@mui/icons-material/Payment";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
+import Inventory2Icon from "@mui/icons-material/Inventory2";
+import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
 
 const routes = [
   {
@@ -22,9 +27,19 @@ const routes = [
     href: `/admin/orders`,
   },
   {
+    label: "Returns",
+    icon: <AssignmentReturnIcon className="h-4 w-4 mr-2" />,
+    href: `/admin/returns`,
+  },
+  {
     label: "Products",
     icon: <ProductionQuantityLimitsIcon className="h-4 w-4 mr-2" />,
     href: `/admin/products`,
+  },
+  {
+    label: "Inventory",
+    icon: <Inventory2Icon className="h-4 w-4 mr-2" />,
+    href: `/admin/inventory`,
   },
   {
     label: "Billboards",
@@ -35,6 +50,21 @@ const routes = [
     label: "Categories",
     icon: <CategoryIcon className="h-4 w-4 mr-2" />,
     href: `/admin/categories`,
+  },
+  {
+    label: "Deals",
+    icon: <LocalOfferIcon className="h-4 w-4 mr-2" />,
+    href: `/admin/deals`,
+  },
+  {
+    label: "Payment Methods",
+    icon: <PaymentIcon className="h-4 w-4 mr-2" />,
+    href: `/admin/payment-methods`,
+  },
+  {
+    label: "Delivery",
+    icon: <LocalShippingIcon className="h-4 w-4 mr-2" />,
+    href: `/admin/delivery`,
   },
   {
     label: "Sizes",

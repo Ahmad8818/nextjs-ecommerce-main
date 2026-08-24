@@ -1,7 +1,7 @@
 import Navbar from "../_components/Navbar";
 import Sidebar from "../_components/Sidebar";
 import { redirect } from "next/navigation";
-import { currentUser } from "@clerk/nextjs";
+import { getCurrentUser, isAdmin } from "@/lib/authz";
 
 export const metadata = {
   title: "Admin | Kemal Store",
@@ -9,10 +9,15 @@ export const metadata = {
 };
 
 const AdminLayout = async ({ children }: { children: React.ReactNode }) => {
-  const user = await currentUser();
+  // Server-side admin gate against OUR session (MongoDB role = source of truth).
+  // Never trust Clerk unsafeMetadata. Non-admins are bounced to login.
+  const user = await getCurrentUser();
 
-  if (!user || !user.unsafeMetadata.isAdmin) {
-    redirect("/sign-in");
+  if (!user) {
+    redirect("/login?redirect=/admin");
+  }
+  if (!isAdmin(user)) {
+    redirect("/");
   }
 
   return (

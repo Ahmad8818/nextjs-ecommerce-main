@@ -1,51 +1,95 @@
-import { Category, Product } from "@/types";
+import {
+  Deal,
+  ProductDetail,
+  ProductPage,
+  StoreBillboard,
+  StoreCategory,
+} from "@/types";
 import axios from "axios";
 
-export async function getProduct(productId: string) {
-  const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/product/${productId}`
-  );
+/**
+ * Storefront data access. All catalog reads go through the Phase 2 API, which
+ * returns SERVER-computed pricing/stock and cursor-paginated product pages
+ * (never the full catalog — Performance Rules).
+ */
 
+const BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+export type ProductQueryParams = {
+  cursor?: string;
+  limit?: number;
+  category?: string;
+  q?: string;
+  sort?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  featured?: boolean;
+  dealsOnly?: boolean;
+};
+
+export function buildProductQuery(params: ProductQueryParams = {}): string {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    sp.set(k, String(v));
+  });
+  const str = sp.toString();
+  return str ? `?${str}` : "";
+}
+
+export async function getProducts(
+  params: ProductQueryParams = {}
+): Promise<ProductPage> {
+  const res = await axios.get(`${BASE}/api/product${buildProductQuery(params)}`);
   return res.data;
 }
 
-export async function getCategoryProducts(category: string) {
+export async function getCategoryProducts(
+  category: string,
+  params: ProductQueryParams = {}
+): Promise<ProductPage> {
   const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/product/category/${category}`
+    `${BASE}/api/product/category/${encodeURIComponent(category)}${buildProductQuery(
+      params
+    )}`
   );
-
   return res.data;
 }
 
-export const getCategories = async (): Promise<Category[]> => {
-  const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/categories`
-  );
+export async function getProduct(productId: string): Promise<ProductDetail> {
+  const res = await axios.get(`${BASE}/api/product/${productId}`);
+  return res.data;
+}
 
+export const getCategories = async (
+  activeOnly = false
+): Promise<StoreCategory[]> => {
+  const res = await axios.get(
+    `${BASE}/api/categories${activeOnly ? "?active=true" : ""}`
+  );
   return res.data;
 };
 
-export const getCategory = async (category: string): Promise<Category[]> => {
+export const getBillboards = async (
+  activeOnly = false
+): Promise<StoreBillboard[]> => {
   const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/categories/edit/${category}`
+    `${BASE}/api/billboards${activeOnly ? "?active=true" : ""}`
   );
-
   return res.data;
 };
 
-export async function getAllProducts() {
-  const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/product/`
-  );
-
+export const getLiveDeals = async (): Promise<Deal[]> => {
+  const res = await axios.get(`${BASE}/api/deals`);
   return res.data;
-}
+};
 
-export async function getFeaturedProducts() {
+export async function getSearchSuggestions(q: string, limit = 6) {
   const res = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/product/`
+    `${BASE}/api/search?q=${encodeURIComponent(q)}&limit=${limit}`
   );
-
-  const featured = res.data.filter((product: Product) => product.featured);
-  return featured;
+  return res.data as {
+    products: { id: string; title: string; image: string | null; effectivePrice: number; onSale: boolean }[];
+    categories: { id: string; name: string; slug: string }[];
+  };
 }

@@ -1,92 +1,110 @@
 "use client";
 
-import { getCategoryProducts } from "@/lib/apiCalls";
-import { Product } from "@/types";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { CURRENCY } from "@/lib/currency";
 
-type PriceInputProps = {
-  data: Product[];
-};
-
-const PriceInput = ({ data }: PriceInputProps) => {
+/**
+ * Price filter for the shop sidebar. URL-driven (minPrice / maxPrice) so the
+ * server-side ProductGrid query re-runs with bounded filters — it does NOT load
+ * the catalog to derive a range (Performance Rules).
+ */
+const PriceInput = () => {
   const pathName = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [minPrice, setMinPrice] = useState<number>();
-  const [maxPrice, setMaxPrice] = useState<number>();
-  const [value, setValue] = useState<number>();
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
 
-  const handleSortChange = useCallback(
-    async (value: string) => {
-      const current = new URLSearchParams(Array.from(searchParams.entries()));
-
-      if (!value || +value === maxPrice) {
-        current.delete("price");
-      } else {
-        current.set("price", value);
-      }
-      const search = current.toString();
-      const query = search ? `?${search}` : "";
-
-      await router.replace(`${pathName}${query}`);
-    },
-    [searchParams, pathName, router, maxPrice]
-  );
-
+  // Keep inputs in sync with the URL (e.g. back/forward navigation).
   useEffect(() => {
-    const fetchProductPrice = async () => {
-      if (pathName.startsWith("/shop/") && pathName !== "/shop") {
-        const urlString = pathName.substring("/shop/".length);
-        const data = await getCategoryProducts(urlString);
-        const prices = data?.map((product: Product) => {
-          if (product.finalPrice && product.finalPrice > 0) {
-            return product.finalPrice;
-          } else {
-            return product.price;
-          }
-        });
-        setMaxPrice(Math.max(...prices));
-        setMinPrice(Math.min(...prices));
-        setValue(maxPrice);
-      } else {
-        const prices = data?.map((product: Product) => {
-          if (product.finalPrice && product.finalPrice > 0) {
-            return product.finalPrice;
-          } else {
-            return +product.price;
-          }
-        });
-        setMaxPrice(Math.max(...prices));
-        setMinPrice(Math.min(...prices));
-        setValue(maxPrice);
-      }
-    };
+    setMin(searchParams.get("minPrice") ?? "");
+    setMax(searchParams.get("maxPrice") ?? "");
+  }, [searchParams]);
 
-    fetchProductPrice();
-  }, [pathName, data, maxPrice]);
+  const apply = () => {
+    const current = new URLSearchParams(Array.from(searchParams.entries()));
+
+    const minNum = parseFloat(min);
+    const maxNum = parseFloat(max);
+
+    if (min !== "" && !Number.isNaN(minNum) && minNum >= 0) {
+      current.set("minPrice", String(minNum));
+    } else {
+      current.delete("minPrice");
+    }
+
+    if (max !== "" && !Number.isNaN(maxNum) && maxNum >= 0) {
+      current.set("maxPrice", String(maxNum));
+    } else {
+      current.delete("maxPrice");
+    }
+
+    const search = current.toString();
+    router.replace(`${pathName}${search ? `?${search}` : ""}`);
+  };
+
+  const clear = () => {
+    const current = new URLSearchParams(Array.from(searchParams.entries()));
+    current.delete("minPrice");
+    current.delete("maxPrice");
+    setMin("");
+    setMax("");
+    const search = current.toString();
+    router.replace(`${pathName}${search ? `?${search}` : ""}`);
+  };
+
+  const hasFilter =
+    (searchParams.get("minPrice") ?? "") !== "" ||
+    (searchParams.get("maxPrice") ?? "") !== "";
 
   return (
-    <div className="range-container mt-2">
-      <div className="range-label flex justify-between">
-        <div className="flex flex-col gap-y-1">
-          <p className="font-semibold">Price</p>
-          <span className="font-serif">${value?.toFixed(2)}</span>
-        </div>
+    <div className="mt-4 flex flex-col gap-y-2">
+      <p className="font-semibold">Price ({CURRENCY.symbol})</p>
+      <div className="flex items-center gap-x-2">
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Min"
+          value={min}
+          onChange={(e) => setMin(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && apply()}
+          aria-label="Minimum price"
+          className="w-full rounded-md border border-neutral-300 px-2 py-1 text-sm outline-none focus:border-neutral-800"
+        />
+        <span className="text-neutral-400">–</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Max"
+          value={max}
+          onChange={(e) => setMax(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && apply()}
+          aria-label="Maximum price"
+          className="w-full rounded-md border border-neutral-300 px-2 py-1 text-sm outline-none focus:border-neutral-800"
+        />
       </div>
-      <input
-        type="range"
-        min={minPrice}
-        max={maxPrice}
-        value={value || 0}
-        step="0.01"
-        onChange={(e) => {
-          handleSortChange(e.target.value);
-          setValue(parseFloat(e.target.value));
-        }}
-        className=" accent-neutral-800 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-      />
+      <div className="flex items-center gap-x-2">
+        <button
+          type="button"
+          onClick={apply}
+          className="rounded-md bg-neutral-900 px-3 py-1 text-sm text-white transition hover:bg-neutral-700"
+        >
+          Apply
+        </button>
+        {hasFilter && (
+          <button
+            type="button"
+            onClick={clear}
+            className="rounded-md px-3 py-1 text-sm text-neutral-600 underline-offset-2 hover:underline"
+          >
+            Clear
+          </button>
+        )}
+      </div>
     </div>
   );
 };

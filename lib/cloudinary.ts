@@ -1,75 +1,123 @@
 import { v2 as cloudinary } from "cloudinary";
 
-// Configure once at module load — credentials come from .env.local
+// Configure once at module load — credentials come from .env.local.
+// SECURITY: these secrets are server-only and must never reach the client.
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME!,
   api_key: process.env.CLOUDINARY_API_KEY!,
   api_secret: process.env.CLOUDINARY_API_SECRET!,
 });
 
+/** Folders we organise media into. Cloudinary is the ONLY media store (no S3). */
+export type CloudinaryFolder =
+  | "products"
+  | "billboards"
+  | "categories"
+  | "deals"
+  | "payments"
+  | "profiles";
+
+export interface UploadedImage {
+  /** Full HTTPS delivery URL (store in DB for rendering). */
+  secureUrl: string;
+  /** Cloudinary public_id (store in DB so the asset can be deleted/replaced). */
+  publicId: string;
+}
+
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_IMAGE_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
+
 /**
- * Upload a file buffer to Cloudinary.
- * @param buffer  - Raw file data as a Node.js Buffer
- * @param folder  - Cloudinary folder to organise assets (e.g. "products" | "billboards")
- * @returns       The full HTTPS delivery URL (stored directly in the DB)
+ * Validate an uploaded file before sending it to Cloudinary.
+ * Throws an Error (message is safe to surface) if the file is invalid.
  */
-export async function uploadToCloudinary(
+export function assertValidImage(file: File): void {
+  if (!file || typeof file === "string") throw new Error("No file provided");
+  if (!ALLOWED_IMAGE_MIME.has(file.type)) {
+    throw new Error("Unsupported image type. Use JPG, PNG, WEBP, AVIF, or GIF.");
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error("Image is too large. Maximum size is 5 MB.");
+  }
+}
+
+/**
+ * Upload a file buffer to Cloudinary and return BOTH the secure URL and the
+ * public_id. Persist both: the URL for rendering, the public_id for later
+ * deletion/replacement (see Cloudinary Rules in CLAUDE.md).
+ */
+export async function uploadImage(
   buffer: Buffer,
-  folder: "products" | "billboards"
-): Promise<string> {
+  folder: CloudinaryFolder
+): Promise<UploadedImage> {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder,
         resource_type: "image",
-        // Automatically choose best format (WebP on supporting browsers)
-        fetch_format: "auto",
-        // Automatically choose best quality
-        quality: "auto",
+        fetch_format: "auto", // best format (e.g. WebP) per browser
+        quality: "auto", // best quality/size tradeoff
       },
       (error, result) => {
         if (error || !result) {
           return reject(error ?? new Error("Cloudinary upload returned no result"));
         }
-        resolve(result.secure_url);
+        resolve({ secureUrl: result.secure_url, publicId: result.public_id });
       }
     );
-
     uploadStream.end(buffer);
   });
 }
 
 /**
- * Delete an image from Cloudinary by its full delivery URL.
- * Extracts the public_id automatically from the URL so callers
- * don't need to track it separately.
- *
- * @param imageUrl - The full `https://res.cloudinary.com/...` URL stored in the DB
+ * Backward-compatible helper returning only the delivery URL.
+ * Prefer {@link uploadImage} for new code so the public_id is stored too.
+ */
+export async function uploadToCloudinary(
+  buffer: Buffer,
+  folder: CloudinaryFolder
+): Promise<string> {
+  const { secureUrl } = await uploadImage(buffer, folder);
+  return secureUrl;
+}
+
+/** Delete an asset by its Cloudinary public_id (preferred — exact + reliable). */
+export async function deleteByPublicId(publicId: string): Promise<void> {
+  if (!publicId) return;
+  try {
+    await cloudinary.uploader.destroy(publicId);
+  } catch {
+    console.error(`[Cloudinary] Failed to delete public_id: ${publicId}`);
+  }
+}
+
+/**
+ * Delete an image by its full delivery URL. Fallback for legacy records that
+ * stored only the URL and no public_id (see MR-4). Parses the public_id out of
+ * the URL. Best-effort — never throws.
  */
 export async function deleteFromCloudinary(imageUrl: string): Promise<void> {
-  // URL format: https://res.cloudinary.com/<cloud>/image/upload/v<ver>/<folder>/<id>.<ext>
-  // We need: <folder>/<id>   (no extension, no version segment)
+  // URL: https://res.cloudinary.com/<cloud>/image/upload/v<ver>/<folder>/<id>.<ext>
   try {
     const url = new URL(imageUrl);
-    // pathname: /cloud_name/image/upload/v1234567890/folder/filename.jpg
     const parts = url.pathname.split("/");
-    // Find the "upload" segment index, then take everything after the version segment
     const uploadIndex = parts.indexOf("upload");
-    if (uploadIndex === -1) return; // Not a valid Cloudinary URL; skip silently
+    if (uploadIndex === -1) return; // not a Cloudinary URL; skip
 
-    // parts after "upload": ["v1234567890", "folder", "filename.jpg"]
     const afterUpload = parts.slice(uploadIndex + 1);
-    // Skip the version segment if it starts with "v" followed by digits
-    const withoutVersion = afterUpload[0].match(/^v\d+$/)
+    const withoutVersion = afterUpload[0]?.match(/^v\d+$/)
       ? afterUpload.slice(1)
       : afterUpload;
 
-    // Join and strip the file extension to get the public_id
     const publicId = withoutVersion.join("/").replace(/\.[^/.]+$/, "");
-
-    await cloudinary.uploader.destroy(publicId);
+    if (publicId) await cloudinary.uploader.destroy(publicId);
   } catch {
-    // Log but don't throw — a failed delete shouldn't break the overall request
     console.error(`[Cloudinary] Failed to delete image: ${imageUrl}`);
   }
 }

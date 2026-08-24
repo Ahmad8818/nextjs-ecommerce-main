@@ -1,16 +1,20 @@
 import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/authz";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  const { categoryId, sizes } = await req.json();
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
 
   try {
+    const { categoryId, sizes } = await req.json();
+
     const category = await db.category.findUnique({
       where: { id: categoryId },
     });
 
     if (!category) {
-      return NextResponse.json({ error: "Category not found" });
+      return NextResponse.json({ error: "Category not found" }, { status: 404 });
     }
 
     const createdSizes = await Promise.all(
@@ -39,16 +43,17 @@ export async function POST(req: Request) {
       message: "Sizes added successfully",
     });
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: "Internal Server Error" });
+    console.error("[SIZES_POST]", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
     const sizes = await db.size.findMany();
     return NextResponse.json(sizes);
   } catch (error) {
-    return NextResponse.json({ error: "Error getting sizes.", status: 500 });
+    console.error("[SIZES_GET]", error);
+    return NextResponse.json({ error: "Error getting sizes." }, { status: 500 });
   }
 }

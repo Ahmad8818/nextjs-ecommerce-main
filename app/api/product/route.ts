@@ -1,107 +1,82 @@
-import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { requireAdmin, getCurrentUser, isAdmin } from "@/lib/authz";
+import { uploadImage, assertValidImage } from "@/lib/cloudinary";
+import { ok, created, badRequest, fromZod, serverError } from "@/lib/api-response";
+import { productCreateSchema, productListQuerySchema } from "@/lib/validations/catalog";
+import { listProducts, createProduct } from "@/lib/services/product-service";
 
-export async function POST(req: Request) {
-  const { userId } = auth();
+// Reads query params (cursor/filters) on every request.
+export const dynamic = "force-dynamic";
 
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+/** Public catalog listing: cursor-paginated, filtered, server-priced. */
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const parsed = productListQuerySchema.safeParse(
+      Object.fromEntries(searchParams.entries())
+    );
+    if (!parsed.success) return fromZod(parsed.error);
+
+    // Admin listing (`?scope=admin`) may include inactive products so they can
+    // be managed/re-activated. Gated server-side — never trust the param alone.
+    let includeInactive = false;
+    if (searchParams.get("scope") === "admin") {
+      const user = await getCurrentUser();
+      includeInactive = !!user && isAdmin(user);
+    }
+
+    const result = await listProducts(parsed.data, { includeInactive });
+    return ok(result);
+  } catch (error) {
+    console.error("[PRODUCT_GET]", error);
+    return serverError("Error getting products");
   }
+}
+
+/** Admin: create a product (+ optional variants) with Cloudinary images. */
+export async function POST(req: Request) {
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
 
   try {
     const formData = await req.formData();
     const files = formData.getAll("files");
 
-    if (!files || files.length === 0) {
-      return NextResponse.json({ error: "File is required" }, { status: 400 });
-    }
-
-    // Upload all images to Cloudinary and collect the returned secure URLs
+    // Upload images first (store BOTH secure URL and public_id — Cloudinary Rules).
     const imageURLs: string[] = [];
+    const imagePublicIds: string[] = [];
     for (const file of Array.from(files)) {
-      if (file instanceof File) {
+      if (file instanceof File && file.name) {
+        assertValidImage(file);
         const buffer = Buffer.from(await file.arrayBuffer());
-        const secureUrl = await uploadToCloudinary(buffer, "products");
+        const { secureUrl, publicId } = await uploadImage(buffer, "products");
         imageURLs.push(secureUrl);
+        imagePublicIds.push(publicId);
       }
     }
-
-    const requestData = formData.get("requestData") as string;
-    const productInfo = JSON.parse(requestData);
-
-    const {
-      title,
-      description,
-      price,
-      featured,
-      category,
-      sizes,
-      categoryId,
-      discount,
-    } = productInfo;
-
-    if (
-      !title ||
-      title.length < 4 ||
-      !description ||
-      description.length < 4 ||
-      !price ||
-      imageURLs.length === 0 ||
-      !category
-    ) {
-      return NextResponse.json(
-        { error: "Missing required fields." },
-        { status: 400 }
-      );
+    if (imageURLs.length === 0) {
+      return badRequest("At least one product image is required");
     }
 
-    let priceDiscount: number = 0;
-    if (discount > 0) {
-      const mathDiscount = (discount / 100) * +price;
-      priceDiscount = +price - mathDiscount;
+    const rawJson = formData.get("requestData");
+    if (typeof rawJson !== "string") return badRequest("Missing product data");
+    let json: unknown;
+    try {
+      json = JSON.parse(rawJson);
+    } catch {
+      return badRequest("Invalid product data");
     }
 
-    const product = await db?.product.create({
-      data: {
-        title,
-        description,
-        price,
-        featured,
-        imageURLs, // full Cloudinary URLs
-        category,
-        categoryId,
-        discount,
-        finalPrice: priceDiscount,
-        productSizes: {
-          create: sizes.map((size: any) => ({
-            size: { connect: { id: size.id } },
-            name: size.name,
-          })),
-        },
-      },
-    });
+    const parsed = productCreateSchema.safeParse(json);
+    if (!parsed.success) return fromZod(parsed.error);
 
-    return NextResponse.json({ msg: "Successful create product", product });
+    const product = await createProduct(parsed.data, { imageURLs, imagePublicIds });
+    return created({ msg: "Product created", product });
   } catch (error) {
+    if (error instanceof Error && /image/i.test(error.message)) {
+      return badRequest(error.message);
+    }
     console.error("[PRODUCT_POST]", error);
-    return NextResponse.json(
-      { error: "Error creating product" },
-      { status: 500 }
-    );
-  }
-}
-
-export async function GET() {
-  try {
-    const products = await db.product.findMany();
-    return NextResponse.json(products);
-  } catch (error) {
-    console.error("[PRODUCT_GET]", error);
-    return NextResponse.json(
-      { error: "Error getting products" },
-      { status: 500 }
-    );
+    return serverError("Error creating product");
   }
 }

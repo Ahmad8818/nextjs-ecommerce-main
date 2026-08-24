@@ -1,16 +1,25 @@
-import { getAllProducts, getCategories } from "@/lib/apiCalls";
+import { getCategories } from "@/lib/apiCalls";
 import SidebarItems from "./sidebar-items";
 import PriceInput from "./price-input";
 
+/**
+ * Sidebar for the shop. Fetches only the (bounded) active category list — it no
+ * longer loads the full catalog to derive a price range (Performance Rules).
+ * Price filtering is URL-driven via minPrice/maxPrice.
+ */
 const SidebarProducts = async () => {
-  const category = await getCategories();
-  const data = await getAllProducts();
+  let categories: Awaited<ReturnType<typeof getCategories>> = [];
+  try {
+    categories = await getCategories(true);
+  } catch {
+    categories = [];
+  }
 
   return (
     <div className="w-1/6 max-sm:w-full p-4 flex flex-col gap-y-1">
       <p className="font-semibold mt-1">Category</p>
-      <SidebarItems category={category} />
-      <PriceInput data={data} />
+      <SidebarItems category={categories} />
+      <PriceInput />
     </div>
   );
 };

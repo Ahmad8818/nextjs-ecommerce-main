@@ -2,97 +2,146 @@ import { create } from "zustand";
 import { toast } from "react-hot-toast";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-import { Product } from "@/types";
-
-export interface CartItem extends Product {
+/**
+ * Variant-aware cart (Phase 2). A line is keyed by product + variant so the
+ * same product in different size/color is tracked independently. Prices stored
+ * here are a client-side snapshot for display only — checkout (Phase 3)
+ * re-computes authoritative totals server-side (Security Rules).
+ */
+export interface CartLine {
+  key: string; // `${productId}:${variantId}`
+  productId: string;
+  variantId: string;
+  title: string;
+  image: string | null;
+  category: string;
+  sku: string;
+  sizeName: string | null;
+  color: string | null;
+  unitPrice: number; // effective price at add time
   quantity: number;
-  totalPrice?: number;
+  availableStock: number; // cap for quantity increments
+}
+
+export interface AddToCartArgs {
+  productId: string;
+  variantId: string;
+  title: string;
+  image: string | null;
+  category: string;
+  sku: string;
+  sizeName?: string | null;
+  color?: string | null;
+  unitPrice: number;
+  availableStock: number;
+  quantity?: number;
 }
 
 interface CartStore {
-  items: CartItem[];
-  addItem: (data: Product) => void;
-  removeItem: (data: Product) => void;
-  removeAll: (data: Product) => void;
-  removeAllCart: () => void;
+  items: CartLine[];
+  addItem: (data: AddToCartArgs) => void;
+  increment: (key: string) => void;
+  decrement: (key: string) => void;
+  removeLine: (key: string) => void;
+  clear: () => void;
 }
+
+const lineKey = (productId: string, variantId: string) => `${productId}:${variantId}`;
 
 const useCart = create(
   persist<CartStore>(
     (set, get) => ({
       items: [],
-      addItem: (data: Product) => {
+
+      addItem: (data: AddToCartArgs) => {
+        const key = lineKey(data.productId, data.variantId);
         const currentItems = get().items;
+        const idx = currentItems.findIndex((item) => item.key === key);
+        const addQty = data.quantity && data.quantity > 0 ? data.quantity : 1;
 
-        const existingItem = currentItems.findIndex(
-          (item) => item.id === data.id && item.size === data.size
-        );
-
-        if (existingItem !== -1) {
-          const updatedItems = [...currentItems];
-          updatedItems[existingItem].quantity += 1;
-
-          updatedItems[existingItem].totalPrice =
-            updatedItems[existingItem].quantity *
-            (data.finalPrice && data.finalPrice > 0
-              ? data.finalPrice
-              : +data.price);
-
-          set({ items: updatedItems });
-          toast.success("Item added to cart.");
-        } else {
-          set({
-            items: [
-              ...currentItems,
-              {
-                ...data,
-                quantity: 1,
-                totalPrice:
-                  data.finalPrice && data.finalPrice > 0
-                    ? data.finalPrice
-                    : +data.price,
-              },
-            ],
-          });
-          toast.success("Item added to cart.");
-        }
-      },
-      removeItem: (data: Product) => {
-        const currentItems = get().items;
-        const existingItemIndex = currentItems.findIndex(
-          (item) => item.id === data.id && item.size === data.size
-        );
-
-        if (existingItemIndex !== -1) {
-          const updatedItems = [...currentItems];
-          if (updatedItems[existingItemIndex].quantity > 1) {
-            updatedItems[existingItemIndex].quantity -= 1;
-            updatedItems[existingItemIndex].totalPrice =
-              updatedItems[existingItemIndex].quantity *
-              (data.finalPrice && data.finalPrice > 0
-                ? data.finalPrice
-                : +data.price);
-          } else {
-            updatedItems.splice(existingItemIndex, 1);
+        if (idx !== -1) {
+          const existing = currentItems[idx];
+          const nextQty = Math.min(existing.quantity + addQty, data.availableStock);
+          if (nextQty === existing.quantity) {
+            toast.error("No more stock available for this item.");
+            return;
           }
-          set({ items: updatedItems });
-          toast.success("Item removed from cart.");
+          const updated = [...currentItems];
+          updated[idx] = {
+            ...existing,
+            quantity: nextQty,
+            unitPrice: data.unitPrice,
+            availableStock: data.availableStock,
+          };
+          set({ items: updated });
+          toast.success("Cart updated.");
+          return;
         }
+
+        if (data.availableStock <= 0) {
+          toast.error("This item is out of stock.");
+          return;
+        }
+
+        set({
+          items: [
+            ...currentItems,
+            {
+              key,
+              productId: data.productId,
+              variantId: data.variantId,
+              title: data.title,
+              image: data.image,
+              category: data.category,
+              sku: data.sku,
+              sizeName: data.sizeName ?? null,
+              color: data.color ?? null,
+              unitPrice: data.unitPrice,
+              quantity: Math.min(addQty, data.availableStock),
+              availableStock: data.availableStock,
+            },
+          ],
+        });
+        toast.success("Item added to cart.");
       },
-      removeAll: (data: Product) => {
+
+      increment: (key: string) => {
         const currentItems = get().items;
-        const remainingItems = currentItems.filter(
-          (item) => !(item.id === data.id && item.size === data.size)
-        );
-        set({ items: remainingItems });
+        const idx = currentItems.findIndex((item) => item.key === key);
+        if (idx === -1) return;
+        const existing = currentItems[idx];
+        if (existing.quantity >= existing.availableStock) {
+          toast.error("No more stock available for this item.");
+          return;
+        }
+        const updated = [...currentItems];
+        updated[idx] = { ...existing, quantity: existing.quantity + 1 };
+        set({ items: updated });
+      },
+
+      decrement: (key: string) => {
+        const currentItems = get().items;
+        const idx = currentItems.findIndex((item) => item.key === key);
+        if (idx === -1) return;
+        const existing = currentItems[idx];
+        const updated = [...currentItems];
+        if (existing.quantity > 1) {
+          updated[idx] = { ...existing, quantity: existing.quantity - 1 };
+        } else {
+          updated.splice(idx, 1);
+        }
+        set({ items: updated });
+      },
+
+      removeLine: (key: string) => {
+        set({ items: get().items.filter((item) => item.key !== key) });
         toast.success("Item removed from cart.");
       },
-      removeAllCart: () => {
-        set({ items: [] });
-      },
+
+      clear: () => set({ items: [] }),
     }),
     {
-      name: "cart-storage",
+      name: "cart-storage-v2",
       storage: createJSONStorage(() => localStorage),
     }
   )

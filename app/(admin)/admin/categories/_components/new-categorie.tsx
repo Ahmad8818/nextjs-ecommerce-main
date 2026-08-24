@@ -2,194 +2,174 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import axios from "axios";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-type initialState = {
-  category: string;
-  billboard: string;
-  billboardId: string;
-};
-
-type Billboard = {
-  id: string;
-  billboard: string;
-  imageURL: string;
-};
-
+/**
+ * Category create/edit form (Phase 2 redesign). A category now owns its own
+ * image, active flag and sort order and is INDEPENDENT of billboards (the
+ * billboard→category link lives on Billboard.categoryId). No billboard field.
+ */
 const NewCategorie = () => {
   const router = useRouter();
-  const paramas = useParams();
-  const categoryId = paramas.categoryId as string;
+  const params = useParams();
+  const categoryId = params.categoryId as string | undefined;
 
-  const initialState: initialState = {
+  const [form, setForm] = useState({
     category: "",
-    billboard: "",
-    billboardId: "",
-  };
-
-  const [errors, setErrors] = useState<initialState>({
-    category: "",
-    billboard: "",
-    billboardId: "",
+    active: true,
+    sortOrder: "",
   });
-
-  const [formData, setFormData] = useState<initialState>(initialState);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [billboards, setBillboards] = useState<Billboard[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (categoryId) {
-      axios
-        .get(`/api/categories/edit/${categoryId}`)
-        .then((response) => {
-          const categoryData = response.data;
-
-          setFormData(categoryData);
-        })
-        .catch((error) => {
-          console.error(error);
+    if (!categoryId) return;
+    axios
+      .get(`/api/categories/edit/${categoryId}`)
+      .then((res) => {
+        const c = res.data;
+        if (!c) return;
+        setForm({
+          category: c.category ?? "",
+          active: c.active !== false,
+          sortOrder: c.sortOrder != null ? String(c.sortOrder) : "",
         });
-    }
+        if (c.image) setImagePreview(c.image);
+      })
+      .catch(() => toast.error("Could not load category"));
   }, [categoryId]);
 
-  useEffect(() => {
-    const fetchBillboards = async () => {
-      try {
-        const res = await axios.get("/api/billboards");
-        const data = res.data;
-        setBillboards(data);
-      } catch (error) {
-        console.log("Error getting categories", error);
-      }
-    };
-
-    fetchBillboards();
-  }, []);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0] ?? null;
+    setFile(selected);
+    setImagePreview(selected ? URL.createObjectURL(selected) : imagePreview);
+  };
 
   const submitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setErrors({
-      category: "",
-      billboard: "",
-      billboardId: "",
-    });
+    setError(null);
 
-    if (
-      !formData.category ||
-      formData.category.length < 2 ||
-      !formData.billboard ||
-      formData.billboard.length < 4
-    ) {
-      setIsLoading(false);
-      setErrors((prevErrors) => ({
-        ...prevErrors,
-        category:
-          formData.category.length < 2
-            ? "Category must be at least 3 characters"
-            : "",
-        billboard:
-          formData.billboard.length < 4
-            ? "Billboard must be at least 4 characters"
-            : "",
-      }));
+    if (form.category.trim().length < 2)
+      return setError("Name must be at least 2 characters");
 
-      return;
-    }
+    const data = {
+      category: form.category.trim(),
+      active: form.active,
+      ...(form.sortOrder !== "" ? { sortOrder: Number(form.sortOrder) } : {}),
+    };
+
+    const formData = new FormData();
+    if (file) formData.append("file", file);
+    formData.append("data", JSON.stringify(data));
 
     setIsLoading(true);
     try {
       if (categoryId) {
-        const res = await axios.put(
-          `/api/categories/edit/${categoryId}`,
-          formData
-        );
-        setIsLoading(false);
-        toast.success("Category succesfully edited.");
-        router.push("/admin/categories");
+        await axios.put(`/api/categories/edit/${categoryId}`, formData);
+        toast.success("Category updated");
       } else {
-        const res = await axios.post("/api/categories", formData);
-        setIsLoading(false);
-        toast.success("Category created.");
-        router.push("/admin/categories");
+        await axios.post("/api/categories", formData);
+        toast.success("Category created");
       }
-    } catch (error) {
-      toast.error("Error occurred.");
+      router.push("/admin/categories");
+      router.refresh();
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.error
+          ? err.response.data.error
+          : "Something went wrong";
+      toast.error(msg);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <>
-      <form onSubmit={submitHandler}>
-        <div className="flex gap-4 max-md:flex-col">
-          <div>
-            <label htmlFor="category" className="font-semibold">
-              Name
-            </label>
-            <Input
-              value={formData.category}
-              type="text"
-              name="category"
-              size={30}
-              onChange={(e) =>
-                setFormData({ ...formData, category: e.target.value })
-              }
-            />
-            {errors.category && (
-              <p className="text-red-500">{errors.category}</p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="billboard" className="font-semibold">
-              Choose a billboard
-            </label>
-            <select
-              className="flex h-10 w-64 max-md:w-full  rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              name="billboard"
-              id="billboard"
-              value={formData.billboard}
-              required
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  billboard: e.target.value,
-                  billboardId:
-                    e.target.options[e.target.selectedIndex].getAttribute(
-                      "data-billboard-id"
-                    )!,
-                })
-              }
-            >
-              <option value="">Select a billboard</option>
-              {billboards.length > 0 &&
-                billboards?.map((board) => {
-                  return (
-                    <option
-                      key={board.id}
-                      value={board.billboard}
-                      data-billboard-id={board.id}
-                    >
-                      {board.billboard}
-                    </option>
-                  );
-                })}
-              {errors.billboard && (
-                <p className="text-red-500">{errors.billboard}</p>
-              )}
-            </select>
-          </div>
+    <form onSubmit={submitHandler} className="flex max-w-xl flex-col gap-4">
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="category" className="font-semibold">
+          Name
+        </label>
+        <Input
+          id="category"
+          type="text"
+          value={form.category}
+          placeholder="e.g. shoes"
+          onChange={(e) => setForm({ ...form, category: e.target.value })}
+        />
+      </div>
+
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="file" className="font-semibold">
+          Category Image
+        </label>
+        {imagePreview && (
+          <Image
+            src={imagePreview}
+            alt="Category preview"
+            width={120}
+            height={120}
+            className="rounded-sm object-cover"
+          />
+        )}
+        <Input
+          id="file"
+          type="file"
+          accept="image/*"
+          onChange={handleFileChange}
+          className="w-full"
+        />
+        <p className="text-xs text-neutral-500">
+          Shown on the home &ldquo;Top Category&rdquo; carousel.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="sortOrder" className="font-semibold">
+          Sort Order
+        </label>
+        <Input
+          id="sortOrder"
+          type="number"
+          min={0}
+          value={form.sortOrder}
+          placeholder="0"
+          onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          className="w-32"
+        />
+        <p className="text-xs text-neutral-500">Lower numbers appear first.</p>
+      </div>
+
+      <div className="flex items-start gap-3 rounded-md border p-4">
+        <input
+          type="checkbox"
+          id="active"
+          checked={form.active}
+          onChange={(e) => setForm({ ...form, active: e.target.checked })}
+        />
+        <div className="leading-none">
+          <p className="font-semibold">Active</p>
+          <p className="text-sm text-neutral-500">
+            Visible in the store. Uncheck to hide without deleting.
+          </p>
         </div>
-        <Button
-          disabled={isLoading}
-          type="submit"
-          className="mt-4 px-7 bg-green-600"
-          variant="default"
-        >
-          {categoryId ? "Edit" : "Create"}
-        </Button>
-      </form>
-    </>
+      </div>
+
+      {error && <p className="text-red-500">{error}</p>}
+
+      <Button
+        disabled={isLoading}
+        type="submit"
+        className="mt-2 w-fit bg-green-600 px-7"
+      >
+        {isLoading ? "Saving…" : categoryId ? "Save Changes" : "Create"}
+      </Button>
+    </form>
   );
 };
 

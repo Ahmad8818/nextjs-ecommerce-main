@@ -6,60 +6,89 @@ import EditForm from "./edit-form";
 import Spinner from "@/components/Spinner";
 import toast from "react-hot-toast";
 
-export type SizeProduct = {
-  sizeId: string;
+export interface EditVariant {
   id: string;
-};
+  sizeId?: string | null;
+  sizeName?: string | null;
+  color?: string | null;
+  sku: string;
+  price: number;
+  stockQuantity: number;
+  reservedQuantity: number;
+  lowStockThreshold: number;
+  active: boolean;
+}
 
-export type createData = {
+export interface ProductEditData {
+  id: string;
   title: string;
   description: string;
   price: number;
-  id: string;
-  imageURLs: string[];
-  category: string;
+  discount?: number | null;
   featured: boolean;
-  productSizes?: SizeProduct[];
+  active?: boolean | null;
+  category: string;
   categoryId: string;
-  discount?: number;
-};
+  imageURLs: string[];
+  imagePublicIds?: string[];
+  variants: EditVariant[];
+}
+
 const EditProduct = () => {
   const params = useParams();
   const router = useRouter();
+  const productId = Array.isArray(params.productId)
+    ? params.productId[0]
+    : (params.productId as string);
 
-  const { productId } = params;
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["product"],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["admin-product", productId],
     queryFn: async () => {
       const { data } = await axios.get(`/api/product/edit/${productId}`);
-      return data as createData;
+      return data as ProductEditData;
     },
+    enabled: !!productId,
   });
-  if (isLoading || !data) {
+
+  if (isLoading) {
     return (
-      <div>
+      <div className="flex justify-center py-10">
         <Spinner />
       </div>
     );
   }
 
-  if (!data) {
-    return <div>Product not found</div>;
+  if (isError || !data) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10">
+        <p className="text-neutral-600">Could not load this product.</p>
+        <button
+          onClick={() => refetch()}
+          className="rounded-md bg-neutral-800 px-4 py-2 text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   const handleFormSubmit = async (formData: FormData) => {
     try {
-      const res = await axios.put(`/api/product/edit/${productId}`, formData);
-      toast.success("Product edit successfully");
+      await axios.put(`/api/product/edit/${productId}`, formData);
+      toast.success("Product updated successfully");
       router.push("/admin/products");
+      router.refresh();
     } catch (error) {
-      toast.error("Something went wrong");
+      const msg =
+        axios.isAxiosError(error) && error.response?.data?.error
+          ? error.response.data.error
+          : "Something went wrong";
+      toast.error(msg);
     }
   };
 
   return (
-    <div className="flex justify-center items-center max-md:justify-start">
+    <div className="flex justify-center max-md:justify-start">
       <EditForm onSubmit={handleFormSubmit} data={data} />
     </div>
   );

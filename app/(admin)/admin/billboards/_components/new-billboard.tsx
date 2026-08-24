@@ -1,160 +1,194 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
+type Category = { id: string; category: string };
+
+/**
+ * Billboard create/edit form (Phase 2 redesign). A billboard is a hero slide:
+ * an image that links to a category. NO title. Sends multipart `file` +
+ * `data` JSON { categoryId, active, sortOrder }.
+ */
 const NewBillboard = () => {
   const router = useRouter();
   const params = useParams();
-  const { id } = params;
+  const id = params.id as string | undefined;
 
-  const initialState = {
-    billboard: "",
-    file: null,
-  };
-
-  const [dataForm, setDataForm] = useState(initialState);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [form, setForm] = useState({
+    categoryId: "",
+    active: true,
+    sortOrder: "",
+  });
+  const [file, setFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [errors, setErrors] = useState({
-    billboard: "",
-    image: "",
-  });
-
-  const baseUrl = "https://kemal-web-storage.s3.eu-north-1.amazonaws.com";
-
-  const { data } = useQuery({
-    queryKey: ["billboard"],
-    queryFn: async () => {
-      const { data } = await axios.get(`/api/billboards/edit/${id}`);
-      if (id) setDataForm(data);
-      return data;
-    },
-  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (id && data?.imageURL) {
-      const url = data.imageURL.startsWith("http") ? data.imageURL : `${baseUrl}/${data.imageURL}`;
-      setImagePreview(url);
-    }
-  }, [id, data?.imageURL]);
+    axios
+      .get("/api/categories")
+      .then((res) => setCategories(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setCategories([]));
+  }, []);
 
-  const handleFileChange = (e: any) => {
-    const selectedFile = e.target.files[0];
-    setDataForm((prevData) => ({ ...prevData, file: selectedFile || "" }));
+  useEffect(() => {
+    if (!id) return;
+    axios
+      .get(`/api/billboards/edit/${id}`)
+      .then((res) => {
+        const b = res.data;
+        if (!b) return;
+        setForm({
+          categoryId: b.categoryId ?? "",
+          active: b.active !== false,
+          sortOrder: b.sortOrder != null ? String(b.sortOrder) : "",
+        });
+        if (b.imageURL) setImagePreview(b.imageURL);
+      })
+      .catch(() => toast.error("Could not load billboard"));
+  }, [id]);
 
-    if (selectedFile) {
-      const imageUrl = URL.createObjectURL(selectedFile);
-      setImagePreview(imageUrl);
-    } else {
-      setImagePreview(null);
-    }
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0] ?? null;
+    setFile(selected);
+    if (selected) setImagePreview(URL.createObjectURL(selected));
   };
 
   const submitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setErrors({
-      billboard: "",
-      image: "",
-    });
+    setError(null);
 
-    if (
-      (!dataForm.file && !id) ||
-      !dataForm.billboard ||
-      dataForm.billboard.length < 3
-    ) {
-      setErrors((prevErrors) => ({
-        ...prevErrors,
-        image: !dataForm.file && !id ? "File is required" : "",
-        billboard:
-          dataForm.billboard.length < 4
-            ? "Billboard must be at least 4 characters"
-            : "",
-      }));
-      return;
-    }
+    if (!id && !file) return setError("A billboard image is required");
+    if (!form.categoryId) return setError("Choose the category this slide links to");
+
+    const data = {
+      categoryId: form.categoryId,
+      active: form.active,
+      ...(form.sortOrder !== "" ? { sortOrder: Number(form.sortOrder) } : {}),
+    };
 
     const formData = new FormData();
-    formData.append("file", dataForm.file!);
-    formData.append("billboard", JSON.stringify(dataForm.billboard));
+    if (file) formData.append("file", file);
+    formData.append("data", JSON.stringify(data));
 
     setIsLoading(true);
     try {
       if (id) {
-        const res = await axios.put(`/api/billboards/edit/${id}`, formData);
-        toast.success("Product edit successfully");
-        router.push("/admin/billboards");
+        await axios.put(`/api/billboards/edit/${id}`, formData);
+        toast.success("Billboard updated");
       } else {
-        const res = await axios.post("/api/billboards", formData);
-        setIsLoading(false);
-        toast.success("Billboard created.");
-        router.push("/admin/billboards");
+        await axios.post("/api/billboards", formData);
+        toast.success("Billboard created");
       }
-    } catch (error) {
-      toast.error("Error occurred.");
+      router.push("/admin/billboards");
+      router.refresh();
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.error
+          ? err.response.data.error
+          : "Something went wrong";
+      toast.error(msg);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <>
-      <form onSubmit={submitHandler}>
-        <div className="flex gap-4 flex-col">
-          <div className="flex gap-y-2 flex-col">
-            <label htmlFor="file" className="font-semibold">
-              Background Image
-            </label>
-            {imagePreview && (
-              <Image
-                src={imagePreview}
-                alt="Preview"
-                width={100}
-                height={100}
-                className="rounded-sm"
-              />
-            )}
-            <Input
-              type="file"
-              id="file"
-              name="file"
-              onChange={handleFileChange}
-              className="w-2/6 max-md:w-full"
-            />
-            {errors.image && <p className="text-red-500">{errors.image}</p>}
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <label htmlFor="bilboard" className="font-semibold">
-              Bilboard
-            </label>
-            <Input
-              type="text"
-              name="bilboard"
-              value={dataForm?.billboard}
-              size={30}
-              onChange={(e) =>
-                setDataForm({ ...dataForm, billboard: e.target.value })
-              }
-              className="w-2/6 max-md:w-full"
-            />
-            {errors.billboard && (
-              <p className="text-red-500">{errors.billboard}</p>
-            )}
-          </div>
-        </div>
-        <Button
-          disabled={isLoading}
-          type="submit"
-          className="mt-4 px-7 bg-green-600"
-          variant="default"
+    <form onSubmit={submitHandler} className="flex max-w-xl flex-col gap-4">
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="file" className="font-semibold">
+          Hero Image
+        </label>
+        {imagePreview && (
+          <Image
+            src={imagePreview}
+            alt="Billboard preview"
+            width={320}
+            height={140}
+            className="h-auto w-80 rounded-sm object-cover"
+          />
+        )}
+        <Input
+          id="file"
+          type="file"
+          accept="image/*"
+          onChange={handleFileChange}
+          className="w-full"
+        />
+        <p className="text-xs text-neutral-500">
+          Shown in the home hero slider. Wide landscape images work best.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="categoryId" className="font-semibold">
+          Links to Category
+        </label>
+        <select
+          id="categoryId"
+          value={form.categoryId}
+          onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {id ? "Edit" : "Create"}
-        </Button>
-      </form>
-    </>
+          <option value="">Select a category…</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.category}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-neutral-500">
+          Clicking the slide opens this category in the shop.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-y-2">
+        <label htmlFor="sortOrder" className="font-semibold">
+          Sort Order
+        </label>
+        <Input
+          id="sortOrder"
+          type="number"
+          min={0}
+          value={form.sortOrder}
+          placeholder="0"
+          onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          className="w-32"
+        />
+        <p className="text-xs text-neutral-500">Lower numbers appear first.</p>
+      </div>
+
+      <div className="flex items-start gap-3 rounded-md border p-4">
+        <input
+          type="checkbox"
+          id="active"
+          checked={form.active}
+          onChange={(e) => setForm({ ...form, active: e.target.checked })}
+        />
+        <div className="leading-none">
+          <p className="font-semibold">Active</p>
+          <p className="text-sm text-neutral-500">
+            Show in the hero slider. Uncheck to hide without deleting.
+          </p>
+        </div>
+      </div>
+
+      {error && <p className="text-red-500">{error}</p>}
+
+      <Button
+        disabled={isLoading}
+        type="submit"
+        className="mt-2 w-fit bg-green-600 px-7"
+      >
+        {isLoading ? "Saving…" : id ? "Save Changes" : "Create"}
+      </Button>
+    </form>
   );
 };
 

@@ -13,141 +13,159 @@ import axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Spinner from "@/components/Spinner";
 import TitleHeader from "@/app/(admin)/_components/title-header";
-import formatDate, { sortByDate } from "@/app/utils/formateDate";
-import ReactPaginate from "react-paginate";
-import { useState } from "react";
+import formatDate from "@/app/utils/formateDate";
 import toast from "react-hot-toast";
 import Image from "next/image";
+import type { StoreBillboard, StoreCategory } from "@/types";
 
-type Billboards = {
-  id: string;
-  billboard: string;
-  imageURL: string;
-  createdAt: string;
-};
+const ActiveChip = ({ active }: { active?: boolean | null }) => (
+  <span
+    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+      active !== false
+        ? "bg-green-100 text-green-700"
+        : "bg-neutral-200 text-neutral-600"
+    }`}
+  >
+    {active !== false ? "Active" : "Hidden"}
+  </span>
+);
 
 const TableBillboards = () => {
-  const [currentPage, setCurrentPage] = useState(0);
-  const productsPerPage = 5;
   const queryClient = useQueryClient();
-  const baseUrl = "https://kemal-web-storage.s3.eu-north-1.amazonaws.com";
 
-  const { error, data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["billboards"],
     queryFn: async () => {
-      const { data } = await axios.get("/api/billboards");
-
-      const sortedData = sortByDate(data);
-      return sortedData as Billboards[];
+      const [billboards, categories] = await Promise.all([
+        axios.get("/api/billboards"),
+        axios.get("/api/categories"),
+      ]);
+      return {
+        billboards: (billboards.data ?? []) as StoreBillboard[],
+        categories: (categories.data ?? []) as StoreCategory[],
+      };
     },
   });
 
-  const deleteTask = async (id: string) => {
+  const deleteBillboard = async (id: string) => {
+    if (!window.confirm("Delete this billboard? This cannot be undone.")) return;
     try {
-      const res = await axios.delete(`/api/billboards/edit/${id}`);
+      await axios.delete(`/api/billboards/edit/${id}`);
       queryClient.invalidateQueries({ queryKey: ["billboards"] });
-      toast.success("Billboards deleted");
+      toast.success("Billboard deleted");
     } catch (error) {
       toast.error("Something went wrong");
     }
   };
 
-  const offset = currentPage * productsPerPage;
-  const currentProducts = data?.slice(offset, offset + productsPerPage);
+  if (isLoading) return <Spinner />;
 
-  const handlePageClick = (selectedPage: { selected: number }) => {
-    setCurrentPage(selectedPage.selected);
-  };
-
-  if (isLoading) {
-    return <Spinner />;
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10">
+        <p>Something went wrong loading billboards.</p>
+        <button
+          onClick={() => refetch()}
+          className="rounded-md bg-neutral-800 px-4 py-2 text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
-  if (error) {
-    return <p>Something went wrong!</p>;
-  }
-
+  const billboards = data?.billboards ?? [];
+  const categoryName = new Map(
+    (data?.categories ?? []).map((c) => [c.id, c.category])
+  );
 
   return (
     <>
       <TitleHeader
         title="Billboards"
-        count={data?.length}
-        description="Manage billboards for your store"
+        count={billboards.length}
+        description="Hero slides for the home page. Each links to a category."
         url="/admin/billboards/new"
       />
-      <TableContainer component={Paper}>
-        <Table sx={{ minWidth: 650 }} aria-label="simple table">
-          <TableHead>
-            <TableRow>
-              <TableCell width="100px">
-                <p className="text-gray-700">Image</p>
-              </TableCell>
-              <TableCell align="left">
-                <p className="text-gray-700">Billboard</p>
-              </TableCell>
-              <TableCell align="center">
-                <p className="text-gray-700">Date</p>
-              </TableCell>
-              <TableCell align="center">
-                <p className="text-gray-700">Actions</p>
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {currentProducts?.map((billboard) => (
-              <TableRow
-                key={billboard.id}
-                sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
-              >
-                <TableCell component="th" scope="row">
-                  <Image
-                    src={billboard?.imageURL?.startsWith("http") ? billboard.imageURL : `${baseUrl}/${billboard?.imageURL}`}
-                    alt="billboard Image"
-                    className="border rounded-sm"
-                    width={60}
-                    height={60}
-                  />
+      {billboards.length === 0 ? (
+        <p className="py-10 text-center text-neutral-500">
+          No billboards yet. Add one to build your home hero slider.
+        </p>
+      ) : (
+        <TableContainer component={Paper}>
+          <Table sx={{ minWidth: 650 }} aria-label="billboards table">
+            <TableHead>
+              <TableRow>
+                <TableCell width="120px">
+                  <p className="text-gray-700">Image</p>
                 </TableCell>
-                <TableCell component="th" scope="row">
-                  {billboard.billboard}
+                <TableCell align="left">
+                  <p className="text-gray-700">Links to</p>
                 </TableCell>
                 <TableCell align="center">
-                  {formatDate(billboard.createdAt)}
+                  <p className="text-gray-700">Status</p>
                 </TableCell>
-
                 <TableCell align="center">
-                  <button>
-                    <DeleteIcon
-                      className="text-red-600"
-                      onClick={() => deleteTask(billboard.id)}
-                    />
-                  </button>
-                  <Link href={`/admin/billboards/edit/${billboard.id}`}>
-                    <EditIcon />
-                  </Link>
+                  <p className="text-gray-700">Sort</p>
+                </TableCell>
+                <TableCell align="center">
+                  <p className="text-gray-700">Date</p>
+                </TableCell>
+                <TableCell align="center">
+                  <p className="text-gray-700">Actions</p>
                 </TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      {data && (
-        <ReactPaginate
-          previousLabel={"Previous"}
-          nextLabel={"Next"}
-          breakLabel={"..."}
-          pageCount={Math.ceil(data?.length / productsPerPage)}
-          marginPagesDisplayed={2}
-          pageRangeDisplayed={5}
-          onPageChange={handlePageClick}
-          containerClassName={"pagination flex space-x-2 justify-end mt-4"}
-          previousLinkClassName={"bg-neutral-800 px-4 py-2 rounded text-white"}
-          nextLinkClassName={"bg-neutral-800 px-4 py-2 rounded text-white"}
-          disabledClassName={"opacity-50 cursor-not-allowed"}
-          activeClassName={"bg-blue-700"}
-          pageClassName="hidden"
-        />
+            </TableHead>
+            <TableBody>
+              {billboards.map((billboard) => (
+                <TableRow
+                  key={billboard.id}
+                  sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
+                >
+                  <TableCell component="th" scope="row">
+                    <Image
+                      src={billboard.imageURL}
+                      alt="Billboard"
+                      className="rounded-sm border object-cover"
+                      width={90}
+                      height={50}
+                    />
+                  </TableCell>
+                  <TableCell align="left">
+                    {billboard.categoryId
+                      ? categoryName.get(billboard.categoryId) ?? (
+                          <span className="text-neutral-400">Unknown category</span>
+                        )
+                      : <span className="text-neutral-400">No category</span>}
+                  </TableCell>
+                  <TableCell align="center">
+                    <ActiveChip active={billboard.active} />
+                  </TableCell>
+                  <TableCell align="center">{billboard.sortOrder ?? 0}</TableCell>
+                  <TableCell align="center">
+                    {(billboard as { createdAt?: string }).createdAt
+                      ? formatDate((billboard as { createdAt?: string }).createdAt as string)
+                      : "—"}
+                  </TableCell>
+                  <TableCell align="center">
+                    <button
+                      onClick={() => deleteBillboard(billboard.id)}
+                      aria-label="Delete billboard"
+                    >
+                      <DeleteIcon className="text-red-600" />
+                    </button>
+                    <Link
+                      href={`/admin/billboards/edit/${billboard.id}`}
+                      aria-label="Edit billboard"
+                    >
+                      <EditIcon />
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </>
   );

@@ -1,5 +1,5 @@
 "use client";
-import { type Product } from "@/types";
+import { type StoreProduct } from "@/types";
 
 import {
   Carousel,
@@ -12,7 +12,7 @@ import Autoplay from "embla-carousel-autoplay";
 import ProductCard from "./ui/product-card";
 
 type CarouselFeaturedProps = {
-  data: Product[];
+  data: StoreProduct[];
 };
 
 const CarouselFeatured = ({ data }: CarouselFeaturedProps) => {
