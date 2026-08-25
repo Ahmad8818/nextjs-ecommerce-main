@@ -6,10 +6,11 @@ const Skeleton = ({
 }: React.HTMLAttributes<HTMLDivElement>) => {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-neutral-200", className)}
+      className={cn("animate-pulse rounded-xl bg-neutral-100 dark:bg-neutral-800", className)}
       {...props}
     />
   );
 };
 
 export default Skeleton;
+

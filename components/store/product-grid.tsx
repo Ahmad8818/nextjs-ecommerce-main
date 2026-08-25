@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
+import { PackageSearch, RefreshCw, Loader2 } from "lucide-react";
 import ProductCard from "@/components/ui/product-card";
 import { Button } from "@/components/ui/button";
 import { getCategoryProducts, getProducts } from "@/lib/apiCalls";
@@ -19,10 +20,11 @@ interface ProductGridProps {
 const PAGE_SIZE = 12;
 
 const SkeletonCard = () => (
-  <div className="rounded-xl border p-3 space-y-4">
-    <div className="aspect-square rounded-xl bg-gray-100 animate-pulse" />
-    <div className="h-4 w-2/3 bg-gray-100 rounded animate-pulse" />
-    <div className="h-4 w-1/3 bg-gray-100 rounded animate-pulse" />
+  <div className="rounded-2xl border border-neutral-200/60 bg-white p-3.5 space-y-3.5">
+    <div className="aspect-square rounded-xl bg-neutral-100 animate-pulse" />
+    <div className="h-3.5 w-1/3 bg-neutral-100 rounded animate-pulse" />
+    <div className="h-4 w-3/4 bg-neutral-100 rounded animate-pulse" />
+    <div className="h-4 w-1/2 bg-neutral-100 rounded animate-pulse" />
   </div>
 );
 
@@ -32,8 +34,8 @@ const SkeletonCard = () => (
  * (Next 14) — otherwise the whole route deopts to client rendering.
  */
 export const ProductGridSkeleton = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-    {Array.from({ length: 6 }).map((_, i) => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+    {Array.from({ length: 8 }).map((_, i) => (
       <SkeletonCard key={i} />
     ))}
   </div>
@@ -99,8 +101,8 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {Array.from({ length: 6 }).map((_, i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {Array.from({ length: 8 }).map((_, i) => (
           <SkeletonCard key={i} />
         ))}
       </div>
@@ -109,11 +111,19 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-        <p className="text-neutral-600">
-          {(error as Error)?.message || "Failed to load products."}
-        </p>
-        <Button onClick={() => refetch()}>Try again</Button>
+      <div className="flex flex-col items-center justify-center gap-4 py-20 text-center rounded-2xl border border-neutral-200/80 bg-white p-8 my-6">
+        <div className="p-3 rounded-full bg-red-50 text-red-600">
+          <RefreshCw size={24} />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-neutral-900">Failed to load catalog</h3>
+          <p className="text-sm text-neutral-500 max-w-md">
+            {(error as Error)?.message || "An unexpected error occurred while fetching products."}
+          </p>
+        </div>
+        <Button onClick={() => refetch()} className="gap-2">
+          <RefreshCw size={16} /> Try again
+        </Button>
       </div>
     );
   }
@@ -122,33 +132,42 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <p className="text-lg font-serif text-neutral-600">{emptyMessage}</p>
+      <div className="flex flex-col items-center justify-center py-20 text-center rounded-2xl border border-neutral-200/80 bg-white p-8 my-6">
+        <div className="p-4 rounded-full bg-neutral-100 text-neutral-400 mb-3">
+          <PackageSearch size={32} />
+        </div>
+        <h3 className="text-lg font-bold text-neutral-900">No items available</h3>
+        <p className="text-sm text-neutral-500 max-w-sm mt-1">{emptyMessage}</p>
       </div>
     );
   }
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {items.map((product, index) => (
-          <ProductCard key={product.id} data={product} priority={index < 3} />
+          <ProductCard key={product.id} data={product} priority={index < 4} />
         ))}
       </div>
 
       <div ref={sentinelRef} className="h-px w-full" aria-hidden />
 
-      <div className="flex justify-center py-8">
+      <div className="flex justify-center py-10">
         {isFetchingNextPage && (
-          <span className="text-sm text-neutral-500">Loading more…</span>
+          <div className="flex items-center gap-2 text-sm font-medium text-neutral-600 bg-white px-4 py-2 rounded-full border border-neutral-200 shadow-sm">
+            <Loader2 size={16} className="animate-spin text-neutral-900" />
+            <span>Loading more products…</span>
+          </div>
         )}
         {!isFetchingNextPage && hasNextPage && (
-          <Button variant="outline" onClick={() => fetchNextPage()}>
-            Load more
+          <Button variant="outline" size="lg" className="rounded-full px-8" onClick={() => fetchNextPage()}>
+            Load more products
           </Button>
         )}
         {!hasNextPage && items.length > PAGE_SIZE && (
-          <span className="text-sm text-neutral-400">You&apos;ve reached the end.</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+            End of catalog
+          </span>
         )}
       </div>
     </>
@@ -156,3 +175,4 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 };
 
 export default ProductGrid;
+

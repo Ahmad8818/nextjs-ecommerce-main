@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, isAdmin } from "@/lib/authz";
 
 export const metadata = {
-  title: "Admin | Kemal Store",
-  description: `Admin for e-ecommerce, selling products, and new productivity`,
+  title: "Admin Workspace | Kemal Store",
+  description: "Operations, inventory, and order management workspace",
 };
 
 const AdminLayout = async ({ children }: { children: React.ReactNode }) => {
@@ -21,16 +21,17 @@ const AdminLayout = async ({ children }: { children: React.ReactNode }) => {
   }
 
   return (
-    <div className="h-full">
+    <div className="min-h-screen bg-neutral-50/70 text-neutral-900 font-sans antialiased">
       <Navbar />
-      <main className="pt-14 flex h-full gap-x-7">
-        <div className="w-64 shrink-0 hidden md:block">
-          <Sidebar />
+      <Sidebar />
+      <main className="pt-14 md:pl-64 transition-all duration-200">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          {children}
         </div>
-        {children}
       </main>
     </div>
   );
 };
 
 export default AdminLayout;
+

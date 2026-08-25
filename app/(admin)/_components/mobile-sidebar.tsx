@@ -7,9 +7,11 @@ import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import Sidebar from "./Sidebar";
+import NavItem from "./nav-item";
 
-const MobileSidebar = ({ children }: { children: React.ReactNode }) => {
+import React from "react";
+
+const MobileSidebar = ({ children }: { children?: React.ReactNode }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.get("q");
@@ -35,19 +37,30 @@ const MobileSidebar = ({ children }: { children: React.ReactNode }) => {
   return (
     <>
       <Button
+        type="button"
+        variant="ghost"
+        size="icon"
         onClick={onOpen}
-        className="block md:hidden mr-2"
-        variant="default"
-        size="sm"
+        className="md:hidden text-neutral-600 hover:text-neutral-900"
+        aria-label="Open navigation menu"
       >
         <Menu className="h-5 w-5" />
       </Button>
+
       <Sheet open={isOpen} onOpenChange={onClose}>
         <SheetContent
           side="left"
-          className="p-2 pt-10 bg-neutral-800 text-white"
+          className="p-0 bg-white w-72 border-r border-neutral-200/80"
         >
-          {children}
+          <div className="p-4 border-b border-neutral-100 flex items-center gap-2">
+            <span className="text-xs font-extrabold tracking-widest text-neutral-900 uppercase">
+              Admin Workspace
+            </span>
+          </div>
+          <div className="overflow-y-auto h-[calc(100vh-60px)]">
+            <NavItem onItemClick={onClose} />
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     </>
@@ -55,3 +68,4 @@ const MobileSidebar = ({ children }: { children: React.ReactNode }) => {
 };
 
 export default MobileSidebar;
+

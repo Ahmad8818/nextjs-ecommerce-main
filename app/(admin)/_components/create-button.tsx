@@ -3,14 +3,13 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import AddIcon from "@mui/icons-material/Add";
+import { Plus } from "lucide-react";
 
 /**
  * Context-aware "create" shortcut in the admin navbar. It maps the current
  * admin section to that section's create route + label, and renders nothing on
  * sections that have no direct create action (orders, returns, inventory,
- * users, settings, dashboard). Previously this was hardcoded to "Create
- * Product" on every page, which was misleading.
+ * users, settings, dashboard).
  */
 const CREATE_ACTIONS: { match: string; href: string; label: string }[] = [
   { match: "/admin/products", href: "/admin/products/new", label: "New Product" },
@@ -34,12 +33,13 @@ const CreateButton = () => {
 
   return (
     <Link href={action.href}>
-      <Button size="sm" className="bg-green-600 max-sm:hidden">
-        <AddIcon className="h-4 w-4 mr-1" />
-        {action.label}
+      <Button size="sm" className="rounded-full gap-1.5 px-4 font-bold shadow-sm">
+        <Plus size={16} />
+        <span>{action.label}</span>
       </Button>
     </Link>
   );
 };
 
 export default CreateButton;
+

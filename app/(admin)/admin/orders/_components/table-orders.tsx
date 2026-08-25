@@ -5,21 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import axios from "axios";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Paper from "@mui/material/Paper";
-import { Loader2, Search } from "lucide-react";
-import Spinner from "@/components/Spinner";
+import { Loader2, Search, Filter, ShieldAlert, ArrowRight, RefreshCw } from "lucide-react";
 import formatDate from "@/app/utils/formateDate";
-import TitleHeader from "@/app/(admin)/_components/title-header";
 import { formatCurrency } from "@/lib/currency";
 import StatusBadge from "@/components/orders/status-badge";
 import { statusLabel } from "@/components/orders/types";
 import { ORDER_STATUSES, PAYMENT_STATUSES } from "@/lib/validations/admin";
+import AdminHeader from "@/components/admin/ui/admin-header";
+import AdminBadge from "@/components/admin/ui/admin-badge";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const PAGE_SIZE = 20;
 
@@ -44,14 +39,14 @@ interface OrdersPage {
   hasMore: boolean;
 }
 
-const paymentTone: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-700",
-  SUBMITTED: "bg-blue-100 text-blue-700",
-  VERIFIED: "bg-emerald-100 text-emerald-700",
-  PAID: "bg-emerald-100 text-emerald-700",
-  REJECTED: "bg-red-100 text-red-700",
-  FAILED: "bg-red-100 text-red-700",
-  REFUNDED: "bg-neutral-200 text-neutral-600",
+const paymentTone: Record<string, "success" | "warning" | "danger" | "neutral" | "info"> = {
+  PENDING: "warning",
+  SUBMITTED: "info",
+  VERIFIED: "success",
+  PAID: "success",
+  REJECTED: "danger",
+  FAILED: "danger",
+  REFUNDED: "neutral",
 };
 
 export default function TableOrders() {
@@ -99,177 +94,179 @@ export default function TableOrders() {
   const hasFilters = Boolean(debouncedQ || status || paymentStatus);
 
   return (
-    <>
-      <TitleHeader
+    <div className="space-y-6">
+      <AdminHeader
         title="Orders"
         count={orders.length}
-        description="Verify payments, advance fulfilment and track every order"
+        description="Verify payments, advance fulfilment states, and track customer orders"
       />
 
       {/* Filter toolbar */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order #, name, email, phone…"
-            className="w-full rounded-md border border-neutral-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-neutral-500"
-          />
+      <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-card space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order #, customer name, email..."
+              className="pl-10 text-xs sm:text-sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 text-xs text-neutral-500 font-semibold">
+              <Filter size={14} />
+              <span>Filters:</span>
+            </div>
+
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="h-10 rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 outline-none focus:border-neutral-900 focus:bg-white transition-colors"
+            >
+              <option value="">All Order Statuses</option>
+              {ORDER_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {statusLabel(s)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={paymentStatus}
+              onChange={(e) => setPaymentStatus(e.target.value)}
+              className="h-10 rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 outline-none focus:border-neutral-900 focus:bg-white transition-colors"
+            >
+              <option value="">All Payment States</option>
+              {PAYMENT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {statusLabel(s)}
+                </option>
+              ))}
+            </select>
+
+            {hasFilters && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setSearch("");
+                  setStatus("");
+                  setPaymentStatus("");
+                }}
+                className="text-xs font-bold text-neutral-500 hover:text-neutral-900"
+              >
+                Clear Filters
+              </Button>
+            )}
+          </div>
         </div>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="rounded-md border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-500"
-        >
-          <option value="">All statuses</option>
-          {ORDER_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
-        <select
-          value={paymentStatus}
-          onChange={(e) => setPaymentStatus(e.target.value)}
-          className="rounded-md border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-500"
-        >
-          <option value="">All payments</option>
-          {PAYMENT_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
-        {hasFilters && (
-          <button
-            onClick={() => {
-              setSearch("");
-              setStatus("");
-              setPaymentStatus("");
-            }}
-            className="rounded-md px-3 py-2 text-sm text-neutral-600 underline"
-          >
-            Clear
-          </button>
-        )}
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <div className="flex items-center justify-center py-20 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
+          <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
+        </div>
       ) : isError ? (
-        <div className="flex flex-col items-center gap-3 py-10">
-          <p>Something went wrong loading orders.</p>
-          <button
-            onClick={() => refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-white"
-          >
-            Retry
-          </button>
+        <div className="flex flex-col items-center gap-3 py-16 rounded-2xl border border-red-200 bg-red-50/50 p-6 text-center text-red-900 shadow-subtle">
+          <ShieldAlert size={36} className="text-red-500" />
+          <p className="text-sm font-semibold">Something went wrong loading the orders list.</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="rounded-full gap-2">
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </Button>
         </div>
       ) : orders.length === 0 ? (
-        <p className="py-10 text-center text-neutral-500">
-          {hasFilters
-            ? "No orders match these filters."
-            : "No orders yet. Orders placed by customers will appear here."}
-        </p>
+        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-2">
+          <p className="text-base font-bold text-neutral-900">No orders found</p>
+          <p className="text-sm text-neutral-500 max-w-sm">
+            {hasFilters
+              ? "No orders match your active search or status filters."
+              : "No customer orders have been placed yet."}
+          </p>
+        </div>
       ) : (
-        <TableContainer component={Paper}>
-          <Table sx={{ minWidth: 720 }} aria-label="orders table">
-            <TableHead>
-              <TableRow>
-                <TableCell>
-                  <p className="text-gray-700">Order #</p>
-                </TableCell>
-                <TableCell>
-                  <p className="text-gray-700">Customer</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Items</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Payment</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Status</p>
-                </TableCell>
-                <TableCell align="right">
-                  <p className="text-gray-700">Total</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Date</p>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {orders.map((o) => (
-                <TableRow
-                  key={o.id}
-                  hover
-                  onClick={() => router.push(`/admin/orders/${o.id}`)}
-                  sx={{
-                    cursor: "pointer",
-                    "&:last-child td, &:last-child th": { border: 0 },
-                  }}
-                >
-                  <TableCell component="th" scope="row">
-                    <Link
-                      href={`/admin/orders/${o.id}`}
-                      className="font-medium text-neutral-900 hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+        <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200/80 bg-neutral-50/80 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  <th className="py-3.5 px-4 sm:px-6">Order #</th>
+                  <th className="py-3.5 px-4 sm:px-6">Customer</th>
+                  <th className="py-3.5 px-4 text-center">Items</th>
+                  <th className="py-3.5 px-4 text-center">Payment State</th>
+                  <th className="py-3.5 px-4 text-center">Order Status</th>
+                  <th className="py-3.5 px-4 text-right">Total Amount</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-center">Date</th>
+                  <th className="py-3.5 px-4 text-right"><span className="sr-only">Action</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 text-sm">
+                {orders.map((o) => (
+                  <tr
+                    key={o.id}
+                    onClick={() => router.push(`/admin/orders/${o.id}`)}
+                    className="hover:bg-neutral-50/80 transition-colors cursor-pointer group"
+                  >
+                    <td className="py-4 px-4 sm:px-6 font-extrabold text-neutral-900">
                       {o.orderNumber ?? o.id.slice(-8)}
-                    </Link>
-                  </TableCell>
-                  <TableCell align="left">
-                    <span className="block text-sm text-neutral-900">
-                      {o.customerName ?? "—"}
-                    </span>
-                    <span className="block text-xs text-neutral-500">
-                      {o.customerEmail ?? ""}
-                    </span>
-                  </TableCell>
-                  <TableCell align="center">{o.orderItems?.length ?? 0}</TableCell>
-                  <TableCell align="center">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        paymentTone[o.paymentStatus ?? "PENDING"] ??
-                        "bg-neutral-100 text-neutral-600"
-                      }`}
-                    >
-                      {statusLabel(o.paymentStatus ?? "PENDING")}
-                    </span>
-                  </TableCell>
-                  <TableCell align="center">
-                    <StatusBadge status={o.orderStatus} />
-                  </TableCell>
-                  <TableCell align="right">
-                    {o.totalAmount != null ? formatCurrency(o.totalAmount) : "—"}
-                  </TableCell>
-                  <TableCell align="center">
-                    <p className="whitespace-nowrap text-sm">
+                    </td>
+                    <td className="py-4 px-4 sm:px-6">
+                      <span className="block font-bold text-neutral-900">
+                        {o.customerName ?? "Guest"}
+                      </span>
+                      <span className="block text-xs font-medium text-neutral-500">
+                        {o.customerEmail ?? ""}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4 text-center font-bold text-neutral-700">
+                      {o.orderItems?.length ?? 0}
+                    </td>
+                    <td className="py-4 px-4 text-center">
+                      <AdminBadge variant={paymentTone[o.paymentStatus ?? "PENDING"] ?? "neutral"}>
+                        {statusLabel(o.paymentStatus ?? "PENDING")}
+                      </AdminBadge>
+                    </td>
+                    <td className="py-4 px-4 text-center">
+                      <StatusBadge status={o.orderStatus} />
+                    </td>
+                    <td className="py-4 px-4 text-right font-extrabold text-neutral-900">
+                      {o.totalAmount != null ? formatCurrency(o.totalAmount) : "—"}
+                    </td>
+                    <td className="py-4 px-4 sm:px-6 text-center text-xs font-medium text-neutral-500 whitespace-nowrap">
                       {formatDate(o.createdAt)}
-                    </p>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                    </td>
+                    <td className="py-4 px-4 text-right">
+                      <div className="p-1.5 rounded-full text-neutral-400 group-hover:text-neutral-900 group-hover:bg-neutral-100 transition-colors inline-block">
+                        <ArrowRight size={16} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <button
+        <div className="flex justify-center pt-2">
+          <Button
+            size="lg"
             onClick={() => fetchNextPage()}
             disabled={isFetchingNextPage}
-            className="flex items-center gap-2 rounded-md bg-neutral-800 px-6 py-2 text-white disabled:opacity-50"
+            className="rounded-full gap-2 px-8 font-bold shadow-md"
           >
-            {isFetchingNextPage && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isFetchingNextPage ? "Loading…" : "Load more"}
-          </button>
+            {isFetchingNextPage ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <span>Load More Orders</span>
+            )}
+          </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
+

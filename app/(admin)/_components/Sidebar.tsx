@@ -2,10 +2,11 @@ import NavItem from "./nav-item";
 
 const Sidebar = () => {
   return (
-    <div className="md:block relative md:fixed h-screen bg-neutral-800 w-64  max-md:w-full font-medium text-xs py-4 mb-1">
+    <aside className="fixed left-0 top-14 bottom-0 z-30 w-64 overflow-y-auto bg-white border-r border-neutral-200/80 hidden md:block">
       <NavItem />
-    </div>
+    </aside>
   );
 };
 
 export default Sidebar;
+

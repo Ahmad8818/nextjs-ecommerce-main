@@ -3,9 +3,22 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import {
+  Loader2,
+  ShieldAlert,
+  RefreshCw,
+  Store,
+  DollarSign,
+  Phone,
+  Share2,
+  Save,
+  AlertCircle,
+  Image as ImageIcon,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import Spinner from "@/components/Spinner";
+import AdminHeader from "@/components/admin/ui/admin-header";
 
 interface PublicStoreSettings {
   storeName: string;
@@ -29,11 +42,13 @@ const SOCIAL_PLATFORMS = [
   { key: "youtube", label: "YouTube" },
 ] as const;
 
-const TABS = ["Store", "Currency", "Contact", "Social"] as const;
-type Tab = (typeof TABS)[number];
-
-const textareaClass =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
+const TABS = [
+  { id: "Store", label: "Store", icon: Store },
+  { id: "Currency", label: "Currency", icon: DollarSign },
+  { id: "Contact", label: "Contact", icon: Phone },
+  { id: "Social", label: "Social", icon: Share2 },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
 const SettingsForm = () => {
   const queryClient = useQueryClient();
@@ -156,252 +171,289 @@ const SettingsForm = () => {
     saveMutation.mutate();
   };
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
+        <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
+      </div>
+    );
+  }
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center gap-3 py-10">
-        <p>Something went wrong loading settings.</p>
-        <button
-          onClick={() => refetch()}
-          className="rounded-md bg-neutral-800 px-4 py-2 text-white"
-        >
-          Retry
-        </button>
+      <div className="flex flex-col items-center gap-4 py-16 rounded-2xl border border-red-200 bg-red-50/50 text-center shadow-subtle p-6">
+        <ShieldAlert size={36} className="text-red-500" />
+        <p className="text-sm font-semibold text-red-900">Something went wrong loading settings.</p>
+        <Button size="sm" variant="outline" onClick={() => refetch()} className="rounded-full gap-2">
+          <RefreshCw size={14} /> Retry
+        </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl">
-      {/* Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              activeTab === tab
-                ? "border-green-600 text-green-700"
-                : "border-transparent text-neutral-500 hover:text-neutral-800"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-6">
+      <AdminHeader
+        title="Settings"
+        description="Configure your store name, currency, contact details, and social links."
+      />
 
-      {/* Store */}
-      {activeTab === "Store" && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-y-2">
-            <label htmlFor="storeName" className="font-semibold">
-              Store Name
-            </label>
-            <Input
-              id="storeName"
-              value={form.storeName}
-              onChange={(e) => setForm({ ...form, storeName: e.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <label htmlFor="description" className="font-semibold">
-              Description (optional)
-            </label>
-            <textarea
-              id="description"
-              rows={3}
-              value={form.description}
-              placeholder="A short tagline shown in the footer / about."
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
-              className={textareaClass}
-            />
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <label htmlFor="logo" className="font-semibold">
-              Store Logo (optional)
-            </label>
-            {logoPreview && !removeLogo && (
-              <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={logoPreview}
-                  alt="Logo preview"
-                  className="h-16 w-16 rounded border object-contain"
-                />
-                {data?.logoUrl && (
-                  <label className="flex items-center gap-2 text-sm text-red-600">
-                    <input
-                      type="checkbox"
-                      checked={removeLogo}
-                      onChange={(e) => setRemoveLogo(e.target.checked)}
-                    />
-                    Remove current logo
-                  </label>
-                )}
-              </div>
-            )}
-            <Input
-              id="logo"
-              type="file"
-              accept="image/*"
-              onChange={onLogoChange}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Currency */}
-      {activeTab === "Currency" && (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="currencyCode" className="font-semibold">
-                Currency Code
-              </label>
-              <Input
-                id="currencyCode"
-                value={form.currencyCode}
-                maxLength={3}
-                placeholder="PKR"
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    currencyCode: e.target.value.toUpperCase(),
-                  })
-                }
-                className="w-40 uppercase"
-              />
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="currencySymbol" className="font-semibold">
-                Currency Symbol
-              </label>
-              <Input
-                id="currencySymbol"
-                value={form.currencySymbol}
-                placeholder="₨"
-                onChange={(e) =>
-                  setForm({ ...form, currencySymbol: e.target.value })
-                }
-                className="w-40"
-              />
-            </div>
-          </div>
-          <p className="text-sm text-neutral-500">
-            Prices are stored as plain numbers; the symbol and code control how
-            they are displayed across the store. No tax or conversion is applied.
-          </p>
-        </div>
-      )}
-
-      {/* Contact */}
-      {activeTab === "Contact" && (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="supportEmail" className="font-semibold">
-                Support Email
-              </label>
-              <Input
-                id="supportEmail"
-                type="email"
-                value={form.supportEmail}
-                onChange={(e) =>
-                  setForm({ ...form, supportEmail: e.target.value })
-                }
-              />
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="storePhone" className="font-semibold">
-                Phone
-              </label>
-              <Input
-                id="storePhone"
-                value={form.storePhone}
-                onChange={(e) =>
-                  setForm({ ...form, storePhone: e.target.value })
-                }
-              />
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="whatsapp" className="font-semibold">
-                WhatsApp
-              </label>
-              <Input
-                id="whatsapp"
-                value={form.whatsapp}
-                onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
-              />
-            </div>
-            <div className="flex flex-col gap-y-2">
-              <label htmlFor="supportHours" className="font-semibold">
-                Support Hours
-              </label>
-              <Input
-                id="supportHours"
-                value={form.supportHours}
-                placeholder="Mon–Sat, 9am–6pm"
-                onChange={(e) =>
-                  setForm({ ...form, supportHours: e.target.value })
-                }
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <label htmlFor="address" className="font-semibold">
-              Address
-            </label>
-            <textarea
-              id="address"
-              rows={2}
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className={textareaClass}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Social */}
-      {activeTab === "Social" && (
-        <div className="flex flex-col gap-4">
-          {SOCIAL_PLATFORMS.map(({ key, label }) => (
-            <div key={key} className="flex flex-col gap-y-2">
-              <label htmlFor={`social-${key}`} className="font-semibold">
-                {label}
-              </label>
-              <Input
-                id={`social-${key}`}
-                value={social[key] ?? ""}
-                placeholder="https://…"
-                onChange={(e) =>
-                  setSocial({ ...social, [key]: e.target.value })
-                }
-              />
-            </div>
+      <form onSubmit={onSubmit} className="max-w-2xl space-y-6">
+        {/* Tab navigation */}
+        <div className="rounded-2xl border border-neutral-200/80 bg-white p-1.5 shadow-card flex items-center gap-1 flex-wrap">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all ${
+                activeTab === id
+                  ? "bg-neutral-900 text-white shadow-sm"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              }`}
+            >
+              <Icon size={14} />
+              {label}
+            </button>
           ))}
-          <p className="text-sm text-neutral-500">
-            Leave a field blank to remove that link. These appear in the footer.
-          </p>
         </div>
-      )}
 
-      {error && <p className="mt-4 text-red-500">{error}</p>}
+        {/* Tab Panels */}
+        <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">
+          <div className="px-6 py-5 border-b border-neutral-100">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-neutral-700">
+              {activeTab} Settings
+            </h3>
+          </div>
 
-      <div className="mt-6 border-t pt-4">
-        <Button
-          type="submit"
-          disabled={saveMutation.isPending}
-          className="w-fit bg-green-600 px-7"
-        >
-          {saveMutation.isPending ? "Saving…" : "Save Settings"}
-        </Button>
-      </div>
-    </form>
+          <div className="p-6 flex flex-col gap-5">
+            {/* Store Tab */}
+            {activeTab === "Store" && (
+              <>
+                <div className="flex flex-col gap-y-1.5">
+                  <label htmlFor="storeName" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                    Store Name
+                  </label>
+                  <Input
+                    id="storeName"
+                    value={form.storeName}
+                    onChange={(e) => setForm({ ...form, storeName: e.target.value })}
+                    className="rounded-xl"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-y-1.5">
+                  <label htmlFor="description" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                    Description <span className="font-normal text-neutral-400 normal-case">(optional)</span>
+                  </label>
+                  <textarea
+                    id="description"
+                    rows={3}
+                    value={form.description}
+                    placeholder="A short tagline shown in the footer / about."
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-200/80 bg-neutral-50 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900 focus:bg-white transition-colors resize-none"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-y-1.5">
+                  <label htmlFor="logo" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                    Store Logo <span className="font-normal text-neutral-400 normal-case">(optional)</span>
+                  </label>
+                  {logoPreview && !removeLogo && (
+                    <div className="flex items-center gap-4 p-4 rounded-xl border border-neutral-200/80 bg-neutral-50">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={logoPreview}
+                        alt="Logo preview"
+                        className="h-16 w-16 rounded-xl border border-neutral-200 object-contain bg-white"
+                      />
+                      {data?.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => { setRemoveLogo(true); setLogoPreview(null); }}
+                          className="flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:text-red-800 transition-colors"
+                        >
+                          <X size={14} />
+                          Remove logo
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {removeLogo && (
+                    <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                      <AlertCircle size={14} />
+                      Logo will be removed on save.
+                      <button type="button" className="ml-auto text-xs underline font-semibold" onClick={() => { setRemoveLogo(false); setLogoPreview(data?.logoUrl ?? null); }}>
+                        Undo
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3 rounded-xl border-2 border-dashed border-neutral-200 px-4 py-3 hover:border-neutral-400 transition-colors">
+                    <ImageIcon size={18} className="text-neutral-400 flex-shrink-0" />
+                    <input
+                      id="logo"
+                      type="file"
+                      accept="image/*"
+                      onChange={onLogoChange}
+                      className="text-sm text-neutral-600 file:mr-3 file:rounded-xl file:border-0 file:bg-neutral-900 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white file:cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Currency Tab */}
+            {activeTab === "Currency" && (
+              <>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="currencyCode" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      Currency Code
+                    </label>
+                    <Input
+                      id="currencyCode"
+                      value={form.currencyCode}
+                      maxLength={3}
+                      placeholder="PKR"
+                      onChange={(e) =>
+                        setForm({ ...form, currencyCode: e.target.value.toUpperCase() })
+                      }
+                      className="rounded-xl uppercase font-mono w-36"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="currencySymbol" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      Currency Symbol
+                    </label>
+                    <Input
+                      id="currencySymbol"
+                      value={form.currencySymbol}
+                      placeholder="₨"
+                      onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })}
+                      className="rounded-xl w-36"
+                    />
+                  </div>
+                </div>
+                <p className="text-sm text-neutral-500 leading-relaxed bg-neutral-50 rounded-xl px-4 py-3 border border-neutral-200/60">
+                  Prices are stored as plain numbers; the symbol and code control how they are displayed across the store. No tax or conversion is applied.
+                </p>
+              </>
+            )}
+
+            {/* Contact Tab */}
+            {activeTab === "Contact" && (
+              <>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="supportEmail" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      Support Email
+                    </label>
+                    <Input
+                      id="supportEmail"
+                      type="email"
+                      value={form.supportEmail}
+                      onChange={(e) => setForm({ ...form, supportEmail: e.target.value })}
+                      className="rounded-xl"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="storePhone" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      Phone
+                    </label>
+                    <Input
+                      id="storePhone"
+                      value={form.storePhone}
+                      onChange={(e) => setForm({ ...form, storePhone: e.target.value })}
+                      className="rounded-xl"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="whatsapp" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      WhatsApp
+                    </label>
+                    <Input
+                      id="whatsapp"
+                      value={form.whatsapp}
+                      onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                      className="rounded-xl"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-y-1.5">
+                    <label htmlFor="supportHours" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      Support Hours
+                    </label>
+                    <Input
+                      id="supportHours"
+                      value={form.supportHours}
+                      placeholder="Mon–Sat, 9am–6pm"
+                      onChange={(e) => setForm({ ...form, supportHours: e.target.value })}
+                      className="rounded-xl"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-y-1.5">
+                  <label htmlFor="address" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                    Address
+                  </label>
+                  <textarea
+                    id="address"
+                    rows={2}
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-200/80 bg-neutral-50 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900 focus:bg-white transition-colors resize-none"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Social Tab */}
+            {activeTab === "Social" && (
+              <>
+                {SOCIAL_PLATFORMS.map(({ key, label }) => (
+                  <div key={key} className="flex flex-col gap-y-1.5">
+                    <label htmlFor={`social-${key}`} className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                      {label}
+                    </label>
+                    <Input
+                      id={`social-${key}`}
+                      value={social[key] ?? ""}
+                      placeholder="https://…"
+                      onChange={(e) => setSocial({ ...social, [key]: e.target.value })}
+                      className="rounded-xl"
+                    />
+                  </div>
+                ))}
+                <p className="text-sm text-neutral-500 bg-neutral-50 rounded-xl px-4 py-3 border border-neutral-200/60">
+                  Leave a field blank to remove that link. These appear in the footer.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            <AlertCircle size={15} />
+            {error}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 pt-1">
+          <Button
+            type="submit"
+            disabled={saveMutation.isPending}
+            className="rounded-xl px-8 font-bold gap-2"
+          >
+            {saveMutation.isPending ? (
+              <><Loader2 size={14} className="animate-spin" /> Saving…</>
+            ) : (
+              <><Save size={15} /> Save Settings</>
+            )}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 };
 

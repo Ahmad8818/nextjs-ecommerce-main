@@ -22,33 +22,43 @@ function compact(value: number): string {
 
 const RevenueChart = ({ data }: { data: Point[] }) => {
   return (
-    <ResponsiveContainer width="100%" height={340}>
-      <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#eee" vertical={false} />
+    <ResponsiveContainer width="100%" height={320}>
+      <BarChart data={data} margin={{ top: 12, right: 12, left: 12, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
         <XAxis
           dataKey="name"
-          stroke="#888888"
-          fontSize={12}
+          stroke="#737373"
+          fontSize={11}
+          fontWeight={600}
           tickLine={false}
           axisLine={false}
         />
         <YAxis
-          stroke="#888888"
-          fontSize={12}
+          stroke="#737373"
+          fontSize={11}
+          fontWeight={600}
           tickLine={false}
           axisLine={false}
           width={64}
           tickFormatter={(value) => compact(Number(value))}
         />
         <Tooltip
-          cursor={{ fill: "rgba(0,0,0,0.04)" }}
+          cursor={{ fill: "rgba(0, 0, 0, 0.03)" }}
           formatter={(value) => [formatCurrency(Number(value)), "Revenue"]}
-          contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb", fontSize: 13 }}
+          contentStyle={{
+            borderRadius: "12px",
+            border: "1px solid rgba(0, 0, 0, 0.08)",
+            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.08)",
+            fontSize: "12px",
+            fontWeight: "600",
+            backgroundColor: "#ffffff",
+          }}
         />
-        <Bar dataKey="total" fill="#16a34a" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="total" fill="#171717" radius={[6, 6, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
 };
 
 export default RevenueChart;
+

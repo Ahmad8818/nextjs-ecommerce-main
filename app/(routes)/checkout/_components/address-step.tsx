@@ -118,20 +118,25 @@ export default function AddressStep({
     setForm((f) => ({ ...f, [k]: v }));
 
   return (
-    <section className="rounded-lg border border-neutral-200 bg-white p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <MapPin className="h-5 w-5 text-neutral-700" />
-        <h2 className="text-base font-semibold text-neutral-900">Shipping address</h2>
+    <section className="rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-card space-y-4">
+      <div className="flex items-center gap-2.5 border-b border-neutral-100 pb-4">
+        <div className="p-2 rounded-xl bg-neutral-100 text-neutral-900">
+          <MapPin className="h-5 w-5" />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold text-neutral-900">1. Shipping Address</h2>
+          <p className="text-xs text-neutral-500">Where should we deliver your order?</p>
+        </div>
       </div>
 
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 text-sm text-neutral-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading your addresses…
+          <Loader2 className="h-4 w-4 animate-spin text-neutral-900" /> Loading your saved addresses…
         </div>
       ) : isError ? (
-        <div className="flex items-center justify-between rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">
-          <span>Could not load addresses.</span>
-          <button className="font-medium underline" onClick={() => refetch()}>
+        <div className="flex items-center justify-between rounded-xl bg-red-50 p-4 text-sm text-red-600 border border-red-200">
+          <span>Could not load your address book.</span>
+          <button className="font-semibold underline" onClick={() => refetch()}>
             Retry
           </button>
         </div>
@@ -147,30 +152,32 @@ export default function AddressStep({
                   setMode("saved");
                   setSelectedId(a.id);
                 }}
-                className={`flex w-full items-start gap-3 rounded-md border p-3 text-left transition-colors ${
+                className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-all duration-150 ${
                   active
-                    ? "border-neutral-900 ring-1 ring-neutral-900"
-                    : "border-neutral-200 hover:border-neutral-300"
+                    ? "border-neutral-900 bg-neutral-50/50 ring-1 ring-neutral-900 shadow-sm"
+                    : "border-neutral-200 hover:border-neutral-300 bg-white"
                 }`}
               >
                 <span
-                  className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${
+                  className={`mt-1 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border transition-all ${
                     active ? "border-neutral-900 bg-neutral-900" : "border-neutral-300"
                   }`}
                 >
                   {active && <Check className="h-3 w-3 text-white" />}
                 </span>
-                <span className="text-sm">
-                  <span className="font-medium text-neutral-900">{a.fullName}</span>
-                  {a.isDefault && (
-                    <span className="ml-2 rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-600">
-                      Default
-                    </span>
-                  )}
-                  <span className="mt-0.5 block text-neutral-600">
+                <span className="text-sm space-y-0.5">
+                  <span className="flex items-center gap-2 font-semibold text-neutral-900">
+                    <span>{a.fullName}</span>
+                    {a.isDefault && (
+                      <span className="rounded-full bg-neutral-200/70 px-2 py-0.5 text-[10px] font-bold text-neutral-700 uppercase tracking-wide">
+                        Default
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-neutral-600 text-xs sm:text-sm">
                     {[a.addressLine, a.area, a.city, a.country].filter(Boolean).join(", ")}
                   </span>
-                  <span className="block text-neutral-500">{a.phone}</span>
+                  <span className="block text-neutral-500 text-xs font-mono">{a.phone}</span>
                 </span>
               </button>
             );
@@ -179,52 +186,54 @@ export default function AddressStep({
           <button
             type="button"
             onClick={() => setMode("new")}
-            className={`flex w-full items-center gap-2 rounded-md border border-dashed p-3 text-sm transition-colors ${
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border border-dashed p-3.5 text-sm font-semibold transition-colors ${
               mode === "new"
-                ? "border-neutral-900 text-neutral-900"
-                : "border-neutral-300 text-neutral-600 hover:border-neutral-400"
+                ? "border-neutral-900 bg-neutral-900 text-white"
+                : "border-neutral-300 text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50"
             }`}
           >
             <Plus className="h-4 w-4" />
-            Use a new address
+            Add &amp; deliver to a new address
           </button>
 
           {mode === "new" && (
-            <div className="grid grid-cols-1 gap-3 rounded-md bg-neutral-50 p-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 rounded-2xl bg-neutral-50/80 p-5 sm:grid-cols-2 border border-neutral-200/60 mt-3 animate-fade-in">
               <Field label="Full name" className="sm:col-span-2">
-                <Input value={form.fullName} onChange={(e) => set("fullName", e.target.value)} />
+                <Input value={form.fullName} onChange={(e) => set("fullName", e.target.value)} placeholder="e.g. Ali Ahmed" />
               </Field>
-              <Field label="Phone">
+              <Field label="Phone number">
                 <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="03xx-xxxxxxx" />
               </Field>
               <Field label="Country">
                 <Input value={form.country} onChange={(e) => set("country", e.target.value)} />
               </Field>
               <Field label="City">
-                <Input value={form.city} onChange={(e) => set("city", e.target.value)} />
+                <Input value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Lahore, Karachi" />
               </Field>
               <Field label="Area (optional)">
-                <Input value={form.area} onChange={(e) => set("area", e.target.value)} />
+                <Input value={form.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. Gulberg III" />
               </Field>
-              <Field label="Address" className="sm:col-span-2">
+              <Field label="Complete Address" className="sm:col-span-2">
                 <Input
                   value={form.addressLine}
                   onChange={(e) => set("addressLine", e.target.value)}
-                  placeholder="House / street / landmark"
+                  placeholder="House #, Street name, Sector / Landmark"
                 />
               </Field>
-              <Field label="Postal code (optional)">
-                <Input value={form.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+              <Field label="Postal Code (optional)">
+                <Input value={form.postalCode} onChange={(e) => set("postalCode", e.target.value)} placeholder="e.g. 54000" />
               </Field>
-              <label className="flex items-center gap-2 self-end text-sm text-neutral-700">
-                <input
-                  type="checkbox"
-                  checked={saveAddress}
-                  onChange={(e) => setSaveAddress(e.target.checked)}
-                  className="h-4 w-4 rounded border-neutral-300"
-                />
-                Save this address for later
-              </label>
+              <div className="sm:col-span-2 pt-1">
+                <label className="flex items-center gap-2.5 text-xs font-medium text-neutral-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveAddress}
+                    onChange={(e) => setSaveAddress(e.target.checked)}
+                    className="h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+                  />
+                  Save this address to my account for future orders
+                </label>
+              </div>
             </div>
           )}
         </div>
@@ -244,8 +253,9 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label className="mb-1 block text-xs font-medium text-neutral-600">{label}</label>
+      <label className="mb-1 block text-xs font-semibold text-neutral-700">{label}</label>
       {children}
     </div>
   );
 }
+

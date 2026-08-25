@@ -1,10 +1,8 @@
 import Image from "next/image";
+import { X, Plus, Minus } from "lucide-react";
 
 import useCart, { type CartLine } from "@/hooks/use-cart";
 import { formatCurrency } from "@/lib/currency";
-import CloseIcon from "@mui/icons-material/Close";
-import AddIcon from "@mui/icons-material/Add";
-import RemoveIcon from "@mui/icons-material/Remove";
 
 interface CartItemProps {
   data: CartLine;
@@ -27,15 +25,16 @@ const CartItem: React.FC<CartItemProps> = ({ data }) => {
   const atMax = data.quantity >= data.availableStock;
 
   return (
-    <li className="flex py-6 border-b">
-      <div className="relative h-24 w-24 rounded-md overflow-hidden sm:h-48 sm:w-48 bg-neutral-100">
+    <li className="flex py-6 border-b border-neutral-200/60 last:border-0 gap-4 sm:gap-6">
+      {/* Thumbnail */}
+      <div className="relative h-24 w-24 sm:h-32 sm:w-32 flex-shrink-0 rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80">
         {data.image ? (
           <Image
             fill
             src={data.image}
             alt={data.title}
             className="object-cover object-center"
-            sizes="(max-width: 640px) 96px, 192px"
+            sizes="(max-width: 640px) 96px, 128px"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs text-neutral-400">
@@ -43,55 +42,57 @@ const CartItem: React.FC<CartItemProps> = ({ data }) => {
           </div>
         )}
       </div>
-      <div className="relative ml-4 flex flex-1 flex-col justify-between sm:ml-6">
-        <div className="absolute z-10 right-0 top-0">
+
+      {/* Info & Actions */}
+      <div className="relative flex flex-1 flex-col justify-between min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1 min-w-0 pr-6">
+            <h3 className="text-base font-bold text-neutral-900 truncate">{data.title}</h3>
+            <p className="text-xs font-medium text-neutral-500">{meta || "—"}</p>
+          </div>
           <button
+            type="button"
             aria-label="Remove item"
             onClick={() => cart.removeLine(data.key)}
-            className="rounded-full flex items-center justify-center bg-white border shadow-md p-2 hover:scale-110 transition"
+            className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
           >
-            <CloseIcon />
+            <X size={18} />
           </button>
         </div>
-        <div className="relative pr-9 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:pr-0">
-          <div className="flex justify-between">
-            <p className="text-lg font-semibold text-black">{data.title}</p>
+
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 border border-neutral-200 bg-white rounded-full p-1 w-fit shadow-subtle">
+            <button
+              type="button"
+              aria-label="Decrease quantity"
+              onClick={() => cart.decrement(data.key)}
+              className="h-7 w-7 rounded-full flex items-center justify-center text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
+            >
+              <Minus size={14} />
+            </button>
+            <span className="w-8 text-center text-xs font-bold text-neutral-900">{data.quantity}</span>
+            <button
+              type="button"
+              aria-label="Increase quantity"
+              onClick={() => cart.increment(data.key)}
+              disabled={atMax}
+              className={`h-7 w-7 rounded-full flex items-center justify-center text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 transition-colors ${
+                atMax ? "opacity-30 cursor-not-allowed hover:bg-transparent" : ""
+              }`}
+            >
+              <Plus size={14} />
+            </button>
           </div>
 
-          <div className="mt-1 flex text-sm">
-            <p className="text-gray-500">{meta || "—"}</p>
-          </div>
-
-          <div className="flex flex-col mt-2 gap-y-3 max-md:flex-row max-md:justify-between max-md:items-center">
-            <div>
-              <p className="text-lg font-semibold text-gray-900">
-                {formatCurrency(lineTotal)}
+          <div className="text-right sm:text-right">
+            <p className="text-base font-extrabold text-neutral-900">
+              {formatCurrency(lineTotal)}
+            </p>
+            {data.quantity > 1 && (
+              <p className="text-[11px] text-neutral-500">
+                {formatCurrency(data.unitPrice)} each
               </p>
-              {data.quantity > 1 && (
-                <p className="text-xs text-neutral-500">
-                  {formatCurrency(data.unitPrice)} each
-                </p>
-              )}
-            </div>
-            <div className="flex max-md:justify-end w-full">
-              <div className="border w-28 rounded-3xl p-2 gap-2 flex justify-between items-center">
-                <button
-                  aria-label="Decrease quantity"
-                  onClick={() => cart.decrement(data.key)}
-                >
-                  <RemoveIcon />
-                </button>
-                <p>{data.quantity}</p>
-                <button
-                  aria-label="Increase quantity"
-                  onClick={() => cart.increment(data.key)}
-                  disabled={atMax}
-                  className={atMax ? "cursor-not-allowed text-neutral-300" : ""}
-                >
-                  <AddIcon />
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
@@ -100,3 +101,4 @@ const CartItem: React.FC<CartItemProps> = ({ data }) => {
 };
 
 export default CartItem;
+

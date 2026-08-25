@@ -20,6 +20,7 @@ const returnInclude = {
       paymentStatus: true,
       totalAmount: true,
       currency: true,
+      customerPhone: true,
     },
   },
   user: { select: { id: true, name: true, email: true } },
@@ -29,10 +30,33 @@ export type AdminReturnRow = Prisma.ReturnRequestGetPayload<{
   include: typeof returnInclude;
 }>;
 
+const returnDetailInclude = {
+  order: {
+    include: {
+      orderItems: true,
+      payment: true,
+      statusHistory: { orderBy: { createdAt: "asc" } },
+    },
+  },
+  user: { select: { id: true, name: true, email: true, phone: true } },
+} satisfies Prisma.ReturnRequestInclude;
+
+export type AdminReturnDetail = Prisma.ReturnRequestGetPayload<{
+  include: typeof returnDetailInclude;
+}>;
+
 export interface ReturnListOpts {
   cursor?: string;
   limit: number;
   status?: ReturnStatus;
+}
+
+/** Admin: full return request with customer and purchased-product details. */
+export async function getReturnRequestForAdmin(id: string) {
+  return db.returnRequest.findUnique({
+    where: { id },
+    include: returnDetailInclude,
+  });
 }
 
 /**

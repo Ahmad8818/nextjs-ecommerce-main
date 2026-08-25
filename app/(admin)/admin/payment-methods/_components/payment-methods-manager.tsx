@@ -2,20 +2,11 @@
 import axios from "axios";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Paper from "@mui/material/Paper";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import { Loader2, ShieldAlert, RefreshCw, Pencil, Trash2, Plus, ChevronUp, ChevronDown, CreditCard } from "lucide-react";
 import toast from "react-hot-toast";
-import Spinner from "@/components/Spinner";
-import TitleHeader from "@/app/(admin)/_components/title-header";
+import AdminHeader from "@/components/admin/ui/admin-header";
+import AdminBadge from "@/components/admin/ui/admin-badge";
+import { Button } from "@/components/ui/button";
 
 interface AdminPaymentMethod {
   id: string;
@@ -101,154 +92,153 @@ const PaymentMethodsManager = () => {
   };
 
   return (
-    <>
-      <TitleHeader
+    <div className="space-y-6">
+      <AdminHeader
         title="Payment Methods"
-        count={methods.length}
-        description="Only enabled methods appear at checkout. Reorder to control their display order. Gateway credentials are never exposed to customers."
-        url="/admin/payment-methods/new"
+        count={isLoading ? undefined : methods.length}
+        description="Only enabled methods appear at checkout. Reorder to control display order. Gateway credentials are never exposed to customers."
+        actions={
+          <Link href="/admin/payment-methods/new">
+            <Button className="rounded-full font-bold gap-2">
+              <Plus size={16} />
+              Add Method
+            </Button>
+          </Link>
+        }
       />
 
       {isLoading ? (
-        <Spinner />
+        <div className="flex items-center justify-center py-20 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
+          <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
+        </div>
       ) : isError ? (
-        <div className="flex flex-col items-center gap-3 py-10">
-          <p>Something went wrong loading payment methods.</p>
-          <button
-            onClick={() => refetch()}
-            className="rounded-md bg-neutral-800 px-4 py-2 text-white"
-          >
-            Retry
-          </button>
+        <div className="flex flex-col items-center gap-3 py-16 rounded-2xl border border-red-200 bg-red-50/50 text-center shadow-subtle p-6">
+          <ShieldAlert size={36} className="text-red-500" />
+          <p className="text-sm font-semibold text-red-900">Something went wrong loading payment methods.</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="rounded-full gap-2">
+            <RefreshCw size={14} /> Retry
+          </Button>
         </div>
       ) : methods.length === 0 ? (
-        <p className="py-10 text-center text-neutral-500">
-          No payment methods yet. Add Stripe, JazzCash, Easypaisa or Bank Transfer.
-        </p>
+        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-3">
+          <CreditCard size={40} className="text-neutral-300" />
+          <p className="text-base font-bold text-neutral-900">No payment methods yet</p>
+          <p className="text-sm text-neutral-500">Add Stripe, JazzCash, Easypaisa or Bank Transfer.</p>
+          <Link href="/admin/payment-methods/new">
+            <Button className="rounded-full font-bold mt-1">Add Method</Button>
+          </Link>
+        </div>
       ) : (
-        <TableContainer component={Paper}>
-          <Table sx={{ minWidth: 760 }} aria-label="payment methods table">
-            <TableHead>
-              <TableRow>
-                <TableCell>
-                  <p className="text-gray-700">Method</p>
-                </TableCell>
-                <TableCell>
-                  <p className="text-gray-700">Type</p>
-                </TableCell>
-                <TableCell>
-                  <p className="text-gray-700">Account</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Status</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Order</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Actions</p>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {methods.map((m, index) => (
-                <TableRow
-                  key={m.id}
-                  sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
-                >
-                  <TableCell component="th" scope="row">
-                    <div className="flex items-center gap-3">
-                      {m.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={m.logoUrl}
-                          alt={m.name}
-                          className="h-8 w-8 rounded object-contain"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 items-center justify-center rounded bg-neutral-100 text-xs text-neutral-400">
-                          {m.name.charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <span className="font-medium">{m.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{TYPE_LABEL[m.type]}</TableCell>
-                  <TableCell>
-                    {m.type === "STRIPE" ? (
-                      <span className="text-xs text-neutral-500">
-                        Handled by Stripe
-                      </span>
-                    ) : m.accountTitle || m.accountNumber ? (
-                      <div className="text-xs text-neutral-600">
-                        {m.accountTitle && <div>{m.accountTitle}</div>}
-                        {m.accountNumber && (
-                          <div className="font-mono">{m.accountNumber}</div>
+        <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200/80 bg-neutral-50/80 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  <th className="py-3.5 px-5 sm:px-6">Method</th>
+                  <th className="py-3.5 px-4">Type</th>
+                  <th className="py-3.5 px-4">Account</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                  <th className="py-3.5 px-4 text-center">Order</th>
+                  <th className="py-3.5 px-5 sm:px-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 text-sm">
+                {methods.map((m, index) => (
+                  <tr key={m.id} className="hover:bg-neutral-50/60 transition-colors group">
+                    <td className="py-4 px-5 sm:px-6">
+                      <div className="flex items-center gap-3">
+                        {m.logoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={m.logoUrl}
+                            alt={m.name}
+                            className="h-9 w-9 rounded-xl object-contain border border-neutral-200 bg-white"
+                          />
+                        ) : (
+                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 text-sm font-bold text-neutral-500 border border-neutral-200">
+                            {m.name.charAt(0).toUpperCase()}
+                          </span>
                         )}
+                        <span className="font-bold text-neutral-900">{m.name}</span>
                       </div>
-                    ) : (
-                      <span className="text-neutral-400">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell align="center">
-                    <button
-                      onClick={() => toggleMutation.mutate(m)}
-                      disabled={toggleMutation.isPending}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                        m.enabled
-                          ? "bg-green-100 text-green-700 hover:bg-green-200"
-                          : "bg-neutral-200 text-neutral-500 hover:bg-neutral-300"
-                      }`}
-                      aria-label={m.enabled ? "Disable method" : "Enable method"}
-                    >
-                      {m.enabled ? "Enabled" : "Disabled"}
-                    </button>
-                  </TableCell>
-                  <TableCell align="center">
-                    <div className="flex items-center justify-center">
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className="text-xs font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-1 rounded-full">
+                        {TYPE_LABEL[m.type]}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4">
+                      {m.type === "STRIPE" ? (
+                        <span className="text-xs text-neutral-400 italic">Handled by Stripe</span>
+                      ) : m.accountTitle || m.accountNumber ? (
+                        <div className="text-xs text-neutral-600 space-y-0.5">
+                          {m.accountTitle && <div className="font-semibold">{m.accountTitle}</div>}
+                          {m.accountNumber && (
+                            <div className="font-mono text-neutral-500">{m.accountNumber}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-neutral-400">—</span>
+                      )}
+                    </td>
+                    <td className="py-4 px-4 text-center">
                       <button
-                        onClick={() => move(index, -1)}
-                        disabled={index === 0 || reorderMutation.isPending}
-                        aria-label="Move up"
-                        className="disabled:opacity-30"
+                        onClick={() => toggleMutation.mutate(m)}
+                        disabled={toggleMutation.isPending}
+                        aria-label={m.enabled ? "Disable method" : "Enable method"}
                       >
-                        <ArrowUpwardIcon fontSize="small" />
+                        <AdminBadge variant={m.enabled ? "success" : "neutral"}>
+                          {m.enabled ? "Enabled" : "Disabled"}
+                        </AdminBadge>
                       </button>
-                      <button
-                        onClick={() => move(index, 1)}
-                        disabled={
-                          index === methods.length - 1 || reorderMutation.isPending
-                        }
-                        aria-label="Move down"
-                        className="disabled:opacity-30"
-                      >
-                        <ArrowDownwardIcon fontSize="small" />
-                      </button>
-                    </div>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Link
-                      href={`/admin/payment-methods/edit/${m.id}`}
-                      aria-label="Edit method"
-                    >
-                      <EditIcon />
-                    </Link>
-                    <button
-                      onClick={() => onDelete(m)}
-                      disabled={deleteMutation.isPending}
-                      aria-label="Delete method"
-                      className="ml-2"
-                    >
-                      <DeleteIcon className="text-red-600" />
-                    </button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                    </td>
+                    <td className="py-4 px-4 text-center">
+                      <div className="flex items-center justify-center gap-0.5">
+                        <button
+                          onClick={() => move(index, -1)}
+                          disabled={index === 0 || reorderMutation.isPending}
+                          aria-label="Move up"
+                          className="p-1 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors disabled:opacity-30"
+                        >
+                          <ChevronUp size={16} />
+                        </button>
+                        <button
+                          onClick={() => move(index, 1)}
+                          disabled={index === methods.length - 1 || reorderMutation.isPending}
+                          aria-label="Move down"
+                          className="p-1 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors disabled:opacity-30"
+                        >
+                          <ChevronDown size={16} />
+                        </button>
+                      </div>
+                    </td>
+                    <td className="py-4 px-5 sm:px-6 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Link
+                          href={`/admin/payment-methods/edit/${m.id}`}
+                          aria-label="Edit method"
+                          className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
+                        >
+                          <Pencil size={15} />
+                        </Link>
+                        <button
+                          onClick={() => onDelete(m)}
+                          disabled={deleteMutation.isPending}
+                          aria-label="Delete method"
+                          className="p-1.5 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
-    </>
+    </div>
   );
 };
 

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { Check, CreditCard, Loader2, Wallet } from "lucide-react";
+import { Check, CreditCard, Loader2, Wallet, ShieldCheck, QrCode } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import QrPaymentDialog from "./qr-payment-dialog";
 
 /**
  * Payment step of checkout. Lists only ENABLED, admin-managed methods
@@ -39,10 +40,16 @@ export interface PaymentSelection {
 
 const METHODS_KEY = ["payment-methods"] as const;
 
+const hasPaymentQr = (m: PublicPaymentMethod | null | undefined): boolean => {
+  return !!(m && m.qrUrl && m.qrUrl.trim() !== "");
+};
+
 export default function PaymentStep({
   onChange,
+  amount,
 }: {
   onChange: (selection: PaymentSelection) => void;
+  amount?: string;
 }) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: METHODS_KEY,
@@ -57,6 +64,7 @@ export default function PaymentStep({
   const [payerName, setPayerName] = useState("");
   const [payerPhone, setPayerPhone] = useState("");
   const [reference, setReference] = useState("");
+  const [isQrOpen, setIsQrOpen] = useState(false);
 
   useEffect(() => {
     if (!isLoading && methods.length > 0) {
@@ -86,20 +94,25 @@ export default function PaymentStep({
   }, [selected, isManual, payerName, payerPhone, reference]);
 
   return (
-    <section className="rounded-lg border border-neutral-200 bg-white p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <Wallet className="h-5 w-5 text-neutral-700" />
-        <h2 className="text-base font-semibold text-neutral-900">Payment method</h2>
+    <section className="rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-card space-y-4">
+      <div className="flex items-center gap-2.5 border-b border-neutral-100 pb-4">
+        <div className="p-2 rounded-xl bg-neutral-100 text-neutral-900">
+          <Wallet className="h-5 w-5" />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold text-neutral-900">2. Payment Option</h2>
+          <p className="text-xs text-neutral-500">Choose your preferred checkout payment option</p>
+        </div>
       </div>
 
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 text-sm text-neutral-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading payment options…
+          <Loader2 className="h-4 w-4 animate-spin text-neutral-900" /> Loading payment options…
         </div>
       ) : isError ? (
-        <div className="flex items-center justify-between rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">
+        <div className="flex items-center justify-between rounded-xl bg-red-50 p-4 text-sm text-red-600 border border-red-200">
           <span>Could not load payment methods.</span>
-          <button className="font-medium underline" onClick={() => refetch()}>
+          <button className="font-semibold underline" onClick={() => refetch()}>
             Retry
           </button>
         </div>
@@ -111,80 +124,93 @@ export default function PaymentStep({
         <div className="space-y-3">
           {methods.map((m) => {
             const active = methodId === m.id;
+            const hasQr = hasPaymentQr(m);
             return (
               <div
                 key={m.id}
-                className={`rounded-md border transition-colors ${
-                  active ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-200"
+                className={`rounded-xl border transition-all duration-150 overflow-hidden ${
+                  active
+                    ? "border-neutral-900 bg-neutral-50/40 ring-1 ring-neutral-900 shadow-sm"
+                    : "border-neutral-200 hover:border-neutral-300 bg-white"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setMethodId(m.id)}
-                  className="flex w-full items-center gap-3 p-3 text-left"
+                  className="flex w-full items-center gap-3.5 p-4 text-left font-semibold text-neutral-900"
                 >
                   <span
-                    className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${
+                    className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border transition-all ${
                       active ? "border-neutral-900 bg-neutral-900" : "border-neutral-300"
                     }`}
                   >
                     {active && <Check className="h-3 w-3 text-white" />}
                   </span>
                   {m.type === "STRIPE" ? (
-                    <CreditCard className="h-4 w-4 text-neutral-500" />
+                    <CreditCard className="h-4 w-4 text-neutral-700" />
                   ) : (
-                    <Wallet className="h-4 w-4 text-neutral-500" />
+                    <Wallet className="h-4 w-4 text-neutral-700" />
                   )}
-                  <span className="text-sm font-medium text-neutral-900">{m.name}</span>
+                  <span className="text-sm flex-1">{m.name}</span>
+                  {hasQr && (
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200/60">
+                      QR Code
+                    </span>
+                  )}
                 </button>
 
                 {active && (
-                  <div className="border-t border-neutral-100 px-3 pb-4 pt-3">
+                  <div className="border-t border-neutral-200/60 px-4 pb-5 pt-4 bg-white space-y-4 animate-fade-in">
                     {m.instructions && (
-                      <p className="text-sm text-neutral-600">{m.instructions}</p>
+                      <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">{m.instructions}</p>
                     )}
 
                     {isManual && (
                       <>
                         {(m.accountTitle || m.accountNumber) && (
-                          <div className="mt-3 rounded-md bg-neutral-50 p-3 text-sm">
+                          <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 p-3.5 text-xs sm:text-sm space-y-1">
                             {m.accountTitle && (
-                              <p className="text-neutral-700">
-                                <span className="text-neutral-500">Account title: </span>
+                              <p className="text-neutral-800">
+                                <span className="font-semibold text-neutral-500">Account Title: </span>
                                 {m.accountTitle}
                               </p>
                             )}
                             {m.accountNumber && (
-                              <p className="text-neutral-700">
-                                <span className="text-neutral-500">Account #: </span>
+                              <p className="text-neutral-800 font-mono">
+                                <span className="font-sans font-semibold text-neutral-500">Account / IBAN: </span>
                                 {m.accountNumber}
                               </p>
                             )}
                           </div>
                         )}
-                        {m.qrUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={m.qrUrl}
-                            alt={`${m.name} QR`}
-                            className="mt-3 h-32 w-32 rounded border object-contain"
-                          />
+
+                        {hasQr && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setIsQrOpen(true)}
+                              className="inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-neutral-800 transition-colors"
+                            >
+                              <QrCode className="h-4 w-4" />
+                              Pay with QR
+                            </button>
+                          </div>
                         )}
 
-                        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="sm:col-span-1">
-                            <label className="mb-1 block text-xs font-medium text-neutral-600">
-                              Payer name
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-neutral-700">
+                              Payer Name *
                             </label>
                             <Input
                               value={payerName}
                               onChange={(e) => setPayerName(e.target.value)}
-                              placeholder="Name on the payment"
+                              placeholder="Name on payment account"
                             />
                           </div>
-                          <div className="sm:col-span-1">
-                            <label className="mb-1 block text-xs font-medium text-neutral-600">
-                              Payer phone / account
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-neutral-700">
+                              Payer Phone Number *
                             </label>
                             <Input
                               value={payerPhone}
@@ -193,25 +219,26 @@ export default function PaymentStep({
                             />
                           </div>
                           <div className="sm:col-span-2">
-                            <label className="mb-1 block text-xs font-medium text-neutral-600">
-                              Reference / transaction ID (optional)
+                            <label className="mb-1 block text-xs font-semibold text-neutral-700">
+                              Reference / Transaction ID (optional)
                             </label>
                             <Input
                               value={reference}
                               onChange={(e) => setReference(e.target.value)}
+                              placeholder="Transaction receipt number"
                             />
                           </div>
                         </div>
-                        <p className="mt-2 text-xs text-neutral-500">
-                          You can upload your receipt after placing the order. Payments are
-                          verified manually before dispatch.
+                        <p className="text-xs text-neutral-500 flex items-center gap-1.5">
+                          <ShieldCheck size={14} className="text-neutral-700" />
+                          You can upload your transfer receipt after placing the order.
                         </p>
                       </>
                     )}
 
                     {!isManual && (
-                      <p className="mt-1 text-xs text-neutral-500">
-                        You&apos;ll be redirected to a secure page to complete payment.
+                      <p className="text-xs text-neutral-500">
+                        You will be redirected to Stripe hosted checkout to safely complete payment.
                       </p>
                     )}
                   </div>
@@ -221,6 +248,16 @@ export default function PaymentStep({
           })}
         </div>
       )}
+
+      {selected && hasPaymentQr(selected) && (
+        <QrPaymentDialog
+          isOpen={isQrOpen}
+          onClose={() => setIsQrOpen(false)}
+          paymentMethod={selected}
+          amount={amount}
+        />
+      )}
     </section>
   );
 }
+

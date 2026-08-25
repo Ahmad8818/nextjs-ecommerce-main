@@ -1,116 +1,124 @@
 "use client";
-import { Button } from "@/components/ui/button";
-import DashboardIcon from "@mui/icons-material/Dashboard";
-import ProductionQuantityLimitsIcon from "@mui/icons-material/ProductionQuantityLimits";
-import CategoryIcon from "@mui/icons-material/Category";
-import GradingIcon from "@mui/icons-material/Grading";
-import SettingsIcon from "@mui/icons-material/Settings";
-import { usePathname, useRouter } from "next/navigation";
-import ArtTrackIcon from "@mui/icons-material/ArtTrack";
-import GroupIcon from "@mui/icons-material/Group";
-import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
-import LocalOfferIcon from "@mui/icons-material/LocalOffer";
-import PaymentIcon from "@mui/icons-material/Payment";
-import LocalShippingIcon from "@mui/icons-material/LocalShipping";
-import Inventory2Icon from "@mui/icons-material/Inventory2";
-import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
 
-const routes = [
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  RotateCcw,
+  Package,
+  Boxes,
+  FolderTree,
+  Ruler,
+  Image as ImageIcon,
+  Tag,
+  CreditCard,
+  Truck,
+  Users,
+  Settings,
+  LucideIcon,
+} from "lucide-react";
+
+interface NavGroup {
+  title: string;
+  items: {
+    label: string;
+    icon: LucideIcon;
+    href: string;
+  }[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Dashboard",
-    icon: <DashboardIcon className="h-4 w-4 mr-2" />,
-    href: `/admin`,
+    title: "OVERVIEW",
+    items: [
+      { label: "Dashboard", icon: LayoutDashboard, href: "/admin" },
+    ],
   },
   {
-    label: "Orders",
-    icon: <GradingIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/orders`,
+    title: "COMMERCE",
+    items: [
+      { label: "Orders", icon: ShoppingCart, href: "/admin/orders" },
+      { label: "Returns", icon: RotateCcw, href: "/admin/returns" },
+    ],
   },
   {
-    label: "Returns",
-    icon: <AssignmentReturnIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/returns`,
+    title: "CATALOG",
+    items: [
+      { label: "Products", icon: Package, href: "/admin/products" },
+      { label: "Inventory", icon: Boxes, href: "/admin/inventory" },
+      { label: "Categories", icon: FolderTree, href: "/admin/categories" },
+      { label: "Sizes", icon: Ruler, href: "/admin/sizes" },
+      { label: "Billboards", icon: ImageIcon, href: "/admin/billboards" },
+      { label: "Deals", icon: Tag, href: "/admin/deals" },
+    ],
   },
   {
-    label: "Products",
-    icon: <ProductionQuantityLimitsIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/products`,
+    title: "OPERATIONS",
+    items: [
+      { label: "Delivery", icon: Truck, href: "/admin/delivery" },
+      { label: "Payment Methods", icon: CreditCard, href: "/admin/payment-methods" },
+    ],
   },
   {
-    label: "Inventory",
-    icon: <Inventory2Icon className="h-4 w-4 mr-2" />,
-    href: `/admin/inventory`,
+    title: "CUSTOMERS",
+    items: [
+      { label: "Manage Users", icon: Users, href: "/admin/users" },
+    ],
   },
   {
-    label: "Billboards",
-    icon: <ArtTrackIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/billboards`,
-  },
-  {
-    label: "Categories",
-    icon: <CategoryIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/categories`,
-  },
-  {
-    label: "Deals",
-    icon: <LocalOfferIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/deals`,
-  },
-  {
-    label: "Payment Methods",
-    icon: <PaymentIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/payment-methods`,
-  },
-  {
-    label: "Delivery",
-    icon: <LocalShippingIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/delivery`,
-  },
-  {
-    label: "Sizes",
-    icon: <FullscreenExitIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/sizes`,
-  },
-  {
-    label: "Manage Users",
-    icon: <GroupIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/users`,
-  },
-  {
-    label: "Settings",
-    icon: <SettingsIcon className="h-4 w-4 mr-2" />,
-    href: `/admin/settings`,
+    title: "SYSTEM",
+    items: [
+      { label: "Settings", icon: Settings, href: "/admin/settings" },
+    ],
   },
 ];
 
-const NavItem = () => {
-  const router = useRouter();
+interface NavItemProps {
+  onItemClick?: () => void;
+}
+
+const NavItem: React.FC<NavItemProps> = ({ onItemClick }) => {
   const pathname = usePathname();
 
-  const onClickHandler = (href: string) => {
-    router.push(href);
+  const isActive = (href: string) => {
+    if (href === "/admin") return pathname === "/admin";
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   return (
-    <div className="flex flex-col flex-start">
-      {routes.map((route) => (
-        <Button
-          onClick={() => onClickHandler(route.href)}
-          key={route.href}
-          size="sm"
-          variant="ghost"
-          className={`w-full text-white font-normal justify-start ${
-            (pathname === route.href ||
-              pathname.startsWith(`${route.href}/new`)) &&
-            "bg-slate-600 text-sky-300"
-          }`}
-        >
-          {route.icon}
-          {route.label}
-        </Button>
+    <div className="space-y-6 px-3 py-4">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-1.5">
+          <h3 className="px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+            {group.title}
+          </h3>
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onItemClick}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                    active
+                      ? "bg-neutral-900 text-white shadow-sm ring-1 ring-neutral-900"
+                      : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                  }`}
+                >
+                  <Icon size={16} className={active ? "text-white" : "text-neutral-500"} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
       ))}
     </div>
   );
 };
 
 export default NavItem;
+

@@ -30,69 +30,84 @@ const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => 
   return (
     <div
       onClick={handleClick}
-      className="bg-white group cursor-pointer rounded-xl border p-3 space-y-4 relative transition-shadow hover:shadow-md"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
+      tabIndex={0}
+      role="button"
+      aria-label={`View details for ${data.title}`}
+      className="group cursor-pointer rounded-2xl border border-neutral-200/80 bg-white p-3.5 space-y-3.5 relative transition-all duration-300 hover:-translate-y-1 hover:shadow-card hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
     >
-      <div className="aspect-square rounded-xl bg-gray-100 relative overflow-hidden">
+      <div className="aspect-square rounded-xl bg-neutral-100 relative overflow-hidden">
         {data.image ? (
           <Image
             src={data.image}
             alt={data.title}
             fill
             priority={priority}
-            className="object-cover rounded-md opacity-0 transition-all duration-300 group-hover:scale-105"
+            className="object-cover rounded-xl opacity-0 transition-all duration-500 ease-out group-hover:scale-[1.04]"
             onLoad={(event) =>
               event.currentTarget.classList.remove("opacity-0")
             }
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           />
         ) : (
-          <div className="h-full w-full grid place-items-center text-gray-400 text-sm">
+          <div className="h-full w-full grid place-items-center text-neutral-400 text-sm">
             No image
           </div>
         )}
 
         {/* Deal badge */}
         {dealBadge && (
-          <div className="absolute top-2.5 right-2 bg-red-600 text-xs sm:text-sm text-white py-1 px-2.5 font-semibold rounded-md shadow-sm">
+          <div className="absolute top-2.5 right-2.5 bg-red-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
             {dealBadge.label}
           </div>
         )}
 
         {/* Stock overlay / badge */}
         {outOfStock && (
-          <div className="absolute inset-0 bg-white/60 grid place-items-center">
-            <span className="bg-neutral-900 text-white text-xs font-semibold px-3 py-1 rounded-full">
+          <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] grid place-items-center">
+            <span className="bg-neutral-900 text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow">
               Out of stock
             </span>
           </div>
         )}
         {!outOfStock && lowStock && (
-          <div className="absolute bottom-2 left-2 bg-amber-500 text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
+          <div className="absolute bottom-2.5 left-2.5 bg-amber-500 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm">
             Low stock
           </div>
         )}
       </div>
 
-      <div>
-        <p className="font-semibold text-lg line-clamp-1">{data.title}</p>
-        <p className="text-sm text-gray-500">{titleCase(data.category)}</p>
+      <div className="space-y-1">
+        <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+          {titleCase(data.category)}
+        </p>
+        <h3 className="font-semibold text-base text-neutral-900 line-clamp-1 group-hover:text-black transition-colors">
+          {data.title}
+        </h3>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pt-1">
         {hasRange ? (
-          <div className="font-semibold">
+          <div className="font-semibold text-neutral-900 text-sm sm:text-base">
             {formatCurrency(data.priceRange.min)} –{" "}
             {formatCurrency(data.priceRange.max)}
           </div>
         ) : data.onSale ? (
-          <div className="font-semibold flex items-center gap-2">
-            <span>{formatCurrency(data.effectivePrice)}</span>
-            <span className="text-gray-500 line-through text-sm font-normal">
+          <div className="font-semibold flex items-center gap-2 text-neutral-900 text-sm sm:text-base">
+            <span className="text-red-600 font-bold">{formatCurrency(data.effectivePrice)}</span>
+            <span className="text-neutral-400 line-through text-xs sm:text-sm font-normal">
               {formatCurrency(data.price)}
             </span>
           </div>
         ) : (
-          <div className="font-semibold">{formatCurrency(data.effectivePrice)}</div>
+          <div className="font-semibold text-neutral-900 text-sm sm:text-base">
+            {formatCurrency(data.effectivePrice)}
+          </div>
         )}
       </div>
     </div>
@@ -100,3 +115,4 @@ const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => 
 };
 
 export default ProductCard;
+

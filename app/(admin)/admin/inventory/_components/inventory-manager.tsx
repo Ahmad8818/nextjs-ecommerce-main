@@ -1,22 +1,13 @@
 "use client";
-import TitleHeader from "@/app/(admin)/_components/title-header";
+import AdminHeader from "@/components/admin/ui/admin-header";
+import AdminBadge from "@/components/admin/ui/admin-badge";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Paper from "@mui/material/Paper";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import Spinner from "@/components/Spinner";
+import { Loader2, ShieldAlert, RefreshCw, Search, Pencil, Check, X, Filter, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import EditIcon from "@mui/icons-material/Edit";
-import CheckIcon from "@mui/icons-material/Check";
-import CloseIcon from "@mui/icons-material/Close";
 
 type StockStatus = "ok" | "low" | "out";
 type Filter = "all" | "low" | "out";
@@ -50,18 +41,18 @@ interface EditState {
 }
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All variants" },
-  { key: "low", label: "Low stock" },
-  { key: "out", label: "Out of stock" },
+  { key: "all", label: "All Variants" },
+  { key: "low", label: "Low Stock" },
+  { key: "out", label: "Out of Stock" },
 ];
 
-const statusChip: Record<StockStatus, string> = {
-  ok: "bg-emerald-100 text-emerald-800",
-  low: "bg-amber-100 text-amber-800",
-  out: "bg-red-100 text-red-700",
+const statusVariant: Record<StockStatus, "success" | "warning" | "danger"> = {
+  ok: "success",
+  low: "warning",
+  out: "danger",
 };
 const statusLabel: Record<StockStatus, string> = {
-  ok: "In stock",
+  ok: "In Stock",
   low: "Low",
   out: "Out",
 };
@@ -151,240 +142,219 @@ const InventoryManager = () => {
     }
     saveMutation.mutate({
       id: row.id,
-      patch: {
-        stockQuantity,
-        lowStockThreshold,
-        active: editState.active,
-      },
+      patch: { stockQuantity, lowStockThreshold, active: editState.active },
     });
   };
 
-  if (isLoading) return <Spinner />;
-
-  if (isError) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-10">
-        <p>Something went wrong loading inventory.</p>
-        <Button onClick={() => refetch()} variant="outline">
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <>
-      <TitleHeader
+    <div className="space-y-6">
+      <AdminHeader
         title="Inventory"
-        description="Set per-variant stock and low-stock thresholds. Stock is server-authoritative; reserved units are held by pending checkouts."
+        description="Set per-variant stock and low-stock thresholds. Reserved units are held by pending checkouts."
         count={rows.length}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-md border p-0.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => {
-                setFilter(f.key);
-                cancelEdit();
-              }}
-              className={`rounded px-3 py-1.5 text-sm font-medium transition ${
-                filter === f.key
-                  ? "bg-slate-800 text-white"
-                  : "text-neutral-600 hover:bg-neutral-100"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+      {/* Toolbar */}
+      <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-card space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Filter tabs */}
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 text-xs text-neutral-500 font-semibold mr-1">
+              <Filter size={13} />
+              <span>Show:</span>
+            </div>
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                onClick={() => { setFilter(f.key); cancelEdit(); }}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  filter === f.key
+                    ? "bg-neutral-900 text-white shadow-sm"
+                    : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search */}
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search product, SKU or colour…"
+              className="pl-10"
+            />
+          </div>
         </div>
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search product, SKU or colour…"
-          className="max-w-xs"
-        />
+
+        {capped && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+            <AlertTriangle size={15} className="text-amber-500 flex-shrink-0" />
+            <span>Showing lowest-stock variants only. Refine with search to narrow further.</span>
+          </div>
+        )}
       </div>
 
-      {capped && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          Showing the lowest-stock variants only. Refine with search to narrow down further.
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
+          <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
         </div>
-      )}
-
-      {rows.length === 0 ? (
-        <div className="rounded-md border border-dashed py-16 text-center text-gray-500">
-          {filter === "all"
-            ? "No variants yet. Add product variants to track inventory."
-            : filter === "low"
-            ? "No low-stock variants. 🎉"
-            : "Nothing is out of stock. 🎉"}
+      ) : isError ? (
+        <div className="flex flex-col items-center gap-3 py-16 rounded-2xl border border-red-200 bg-red-50/50 text-center shadow-subtle p-6">
+          <ShieldAlert size={36} className="text-red-500" />
+          <p className="text-sm font-semibold text-red-900">Something went wrong loading inventory.</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="rounded-full gap-2">
+            <RefreshCw size={14} /> Retry
+          </Button>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-2">
+          <p className="text-base font-bold text-neutral-900">
+            {filter === "all" ? "No inventory variants" : filter === "low" ? "🎉 No low-stock variants" : "🎉 Nothing is out of stock"}
+          </p>
+          <p className="text-sm text-neutral-500">
+            {filter === "all" ? "Add product variants to start tracking inventory." : ""}
+          </p>
         </div>
       ) : (
-        <TableContainer component={Paper}>
-          <Table sx={{ minWidth: 820 }} aria-label="inventory table">
-            <TableHead>
-              <TableRow>
-                <TableCell>
-                  <p className="text-gray-700">Variant</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Stock</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Reserved</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Available</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Low at</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Active</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Status</p>
-                </TableCell>
-                <TableCell align="right">
-                  <p className="text-gray-700">Actions</p>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => {
-                const isEditing = editingId === row.id;
-                return (
-                  <TableRow
-                    key={row.id}
-                    sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
-                  >
-                    <TableCell component="th" scope="row">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{row.productTitle}</p>
-                        <p className="truncate text-xs text-gray-500">
+        <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200/80 bg-neutral-50/80 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  <th className="py-3.5 px-4 sm:px-6">Variant</th>
+                  <th className="py-3.5 px-4 text-center">Stock</th>
+                  <th className="py-3.5 px-4 text-center">Reserved</th>
+                  <th className="py-3.5 px-4 text-center">Available</th>
+                  <th className="py-3.5 px-4 text-center">Low At</th>
+                  <th className="py-3.5 px-4 text-center">Active</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right">Edit</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 text-sm">
+                {rows.map((row) => {
+                  const isEditing = editingId === row.id;
+                  return (
+                    <tr key={row.id} className={`transition-colors ${isEditing ? "bg-blue-50/40" : "hover:bg-neutral-50/60"}`}>
+                      <td className="py-4 px-4 sm:px-6">
+                        <p className="font-bold text-neutral-900 truncate max-w-[200px]">{row.productTitle}</p>
+                        <p className="text-xs font-medium text-neutral-500 mt-0.5">
                           {[row.sizeName, row.color].filter(Boolean).join(" · ") || "—"}
-                          <span className="ml-2 text-neutral-400">SKU: {row.sku}</span>
+                          <span className="ml-2 font-mono text-neutral-400">SKU: {row.sku}</span>
                         </p>
-                      </div>
-                    </TableCell>
-                    <TableCell align="center">
-                      {isEditing && editState ? (
-                        <Input
-                          type="number"
-                          min={0}
-                          value={editState.stockQuantity}
-                          onChange={(e) =>
-                            setEditState({ ...editState, stockQuantity: e.target.value })
-                          }
-                          className="mx-auto w-20 text-center"
-                        />
-                      ) : (
-                        row.stockQuantity
-                      )}
-                    </TableCell>
-                    <TableCell align="center">{row.reservedQuantity}</TableCell>
-                    <TableCell align="center">
-                      <span
-                        className={
-                          row.available <= 0
-                            ? "font-semibold text-red-600"
-                            : row.available <= row.lowStockThreshold
-                            ? "font-semibold text-amber-700"
-                            : ""
-                        }
-                      >
-                        {row.available}
-                      </span>
-                    </TableCell>
-                    <TableCell align="center">
-                      {isEditing && editState ? (
-                        <Input
-                          type="number"
-                          min={0}
-                          value={editState.lowStockThreshold}
-                          onChange={(e) =>
-                            setEditState({
-                              ...editState,
-                              lowStockThreshold: e.target.value,
-                            })
-                          }
-                          className="mx-auto w-20 text-center"
-                        />
-                      ) : (
-                        row.lowStockThreshold
-                      )}
-                    </TableCell>
-                    <TableCell align="center">
-                      {isEditing && editState ? (
-                        <input
-                          type="checkbox"
-                          checked={editState.active}
-                          onChange={(e) =>
-                            setEditState({ ...editState, active: e.target.checked })
-                          }
-                          className="h-4 w-4 cursor-pointer"
-                        />
-                      ) : (
-                        <span
-                          className={`rounded px-2 py-0.5 text-xs font-medium ${
-                            row.active
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-neutral-200 text-neutral-600"
-                          }`}
-                        >
-                          {row.active ? "Yes" : "No"}
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        {isEditing && editState ? (
+                          <Input
+                            type="number"
+                            min={0}
+                            value={editState.stockQuantity}
+                            onChange={(e) => setEditState({ ...editState, stockQuantity: e.target.value })}
+                            className="mx-auto w-20 text-center h-8 text-sm rounded-xl"
+                          />
+                        ) : (
+                          <span className="font-bold text-neutral-900 tabular-nums">{row.stockQuantity}</span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 text-center font-semibold text-neutral-500 tabular-nums">
+                        {row.reservedQuantity}
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <span className={`font-extrabold tabular-nums ${
+                          row.available <= 0 ? "text-red-600" :
+                          row.available <= row.lowStockThreshold ? "text-amber-600" :
+                          "text-neutral-900"
+                        }`}>
+                          {row.available}
                         </span>
-                      )}
-                    </TableCell>
-                    <TableCell align="center">
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium ${statusChip[row.status]}`}
-                      >
-                        {statusLabel[row.status]}
-                      </span>
-                    </TableCell>
-                    <TableCell align="right">
-                      {isEditing ? (
-                        <div className="flex items-center justify-end gap-2">
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        {isEditing && editState ? (
+                          <Input
+                            type="number"
+                            min={0}
+                            value={editState.lowStockThreshold}
+                            onChange={(e) => setEditState({ ...editState, lowStockThreshold: e.target.value })}
+                            className="mx-auto w-20 text-center h-8 text-sm rounded-xl"
+                          />
+                        ) : (
+                          <span className="font-semibold text-neutral-600 tabular-nums">{row.lowStockThreshold}</span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        {isEditing && editState ? (
+                          <input
+                            type="checkbox"
+                            checked={editState.active}
+                            onChange={(e) => setEditState({ ...editState, active: e.target.checked })}
+                            className="h-4 w-4 cursor-pointer accent-neutral-900"
+                          />
+                        ) : (
+                          <AdminBadge variant={row.active ? "success" : "neutral"}>
+                            {row.active ? "Yes" : "No"}
+                          </AdminBadge>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 text-center">
+                        <AdminBadge variant={statusVariant[row.status]}>
+                          {statusLabel[row.status]}
+                        </AdminBadge>
+                      </td>
+                      <td className="py-4 px-4 sm:px-6 text-right">
+                        {isEditing ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              title="Save"
+                              disabled={saveMutation.isPending}
+                              onClick={() => saveEdit(row)}
+                              className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition-colors disabled:opacity-50"
+                            >
+                              <Check size={15} />
+                            </button>
+                            <button
+                              title="Cancel"
+                              onClick={cancelEdit}
+                              className="p-1.5 rounded-lg bg-neutral-100 text-neutral-600 hover:bg-neutral-200 transition-colors"
+                            >
+                              <X size={15} />
+                            </button>
+                          </div>
+                        ) : (
                           <button
-                            title="Save"
-                            disabled={saveMutation.isPending}
-                            onClick={() => saveEdit(row)}
+                            title="Edit stock"
+                            onClick={() => startEdit(row)}
+                            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
                           >
-                            <CheckIcon className="text-green-600" />
+                            <Pencil size={15} />
                           </button>
-                          <button title="Cancel" onClick={cancelEdit}>
-                            <CloseIcon className="text-gray-500" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button title="Edit stock" onClick={() => startEdit(row)}>
-                          <EditIcon className="text-neutral-700" />
-                        </button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {hasNextPage && (
-        <div className="mt-4 flex justify-center">
+        <div className="flex justify-center pt-2">
           <Button
-            variant="outline"
+            size="lg"
             onClick={() => fetchNextPage()}
             disabled={isFetchingNextPage}
+            className="rounded-full gap-2 px-8 font-bold shadow-md"
           >
-            {isFetchingNextPage ? "Loading…" : "Load more"}
+            {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>Load More</span>}
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

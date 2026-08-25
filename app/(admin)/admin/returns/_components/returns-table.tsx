@@ -1,19 +1,13 @@
 "use client";
-import TitleHeader from "@/app/(admin)/_components/title-header";
+import AdminHeader from "@/components/admin/ui/admin-header";
+import AdminBadge from "@/components/admin/ui/admin-badge";
 import axios from "axios";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import Paper from "@mui/material/Paper";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { Loader2, ShieldAlert, RefreshCw, CheckCircle2, XCircle, ArrowRight } from "lucide-react";
 import formatDate from "@/app/utils/formateDate";
-import Spinner from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/currency";
 
@@ -35,6 +29,7 @@ interface ReturnRow {
     paymentStatus: string | null;
     totalAmount: number | null;
     currency: string | null;
+    customerPhone: string | null;
   } | null;
   user: { id: string; name: string | null; email: string } | null;
 }
@@ -53,12 +48,12 @@ const STATUS_TABS: { key: "" | ReturnStatus; label: string }[] = [
   { key: "REFUNDED", label: "Refunded" },
 ];
 
-const statusChip: Record<ReturnStatus, string> = {
-  REQUESTED: "bg-amber-100 text-amber-800",
-  APPROVED: "bg-sky-100 text-sky-800",
-  REJECTED: "bg-red-100 text-red-700",
-  PROCESSING: "bg-indigo-100 text-indigo-800",
-  REFUNDED: "bg-emerald-100 text-emerald-800",
+const statusVariant: Record<ReturnStatus, "warning" | "info" | "danger" | "success" | "neutral"> = {
+  REQUESTED: "warning",
+  APPROVED: "info",
+  REJECTED: "danger",
+  PROCESSING: "neutral",
+  REFUNDED: "success",
 };
 
 const ReturnsTable = () => {
@@ -125,177 +120,180 @@ const ReturnsTable = () => {
     actionMutation.mutate({ orderId: row.order.id, transition });
   };
 
-  if (isLoading) return <Spinner />;
-
-  if (isError) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-10">
-        <p>Something went wrong loading returns.</p>
-        <Button onClick={() => refetch()} variant="outline">
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <>
-      <TitleHeader
+    <div className="space-y-6">
+      <AdminHeader
         title="Returns"
         description="Review return requests. Approve, reject or refund — each decision updates the order and the customer's tracking timeline."
         count={rows.length}
       />
 
-      <div className="mb-4 flex rounded-md border p-0.5 w-fit">
-        {STATUS_TABS.map((t) => (
-          <button
-            key={t.key || "all"}
-            onClick={() => setStatus(t.key)}
-            className={`rounded px-3 py-1.5 text-sm font-medium transition ${
-              status === t.key
-                ? "bg-slate-800 text-white"
-                : "text-neutral-600 hover:bg-neutral-100"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Status filter tabs */}
+      <div className="rounded-2xl border border-neutral-200/80 bg-white p-3 shadow-card">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {STATUS_TABS.map((t) => (
+            <button
+              key={t.key || "all"}
+              onClick={() => setStatus(t.key)}
+              className={`rounded-xl px-4 py-1.5 text-xs font-bold transition-all ${
+                status === t.key
+                  ? "bg-neutral-900 text-white shadow-sm"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {rows.length === 0 ? (
-        <div className="rounded-md border border-dashed py-16 text-center text-gray-500">
-          No return requests{status ? " with this status" : ""}.
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
+          <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
+        </div>
+      ) : isError ? (
+        <div className="flex flex-col items-center gap-3 py-16 rounded-2xl border border-red-200 bg-red-50/50 text-center shadow-subtle p-6">
+          <ShieldAlert size={36} className="text-red-500" />
+          <p className="text-sm font-semibold text-red-900">Something went wrong loading returns.</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()} className="rounded-full gap-2">
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </Button>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-2">
+          <p className="text-base font-bold text-neutral-900">No return requests</p>
+          <p className="text-sm text-neutral-500">
+            {status ? "No returns match the selected status filter." : "No customer return requests have been submitted yet."}
+          </p>
         </div>
       ) : (
-        <TableContainer component={Paper}>
-          <Table sx={{ minWidth: 860 }} aria-label="returns table">
-            <TableHead>
-              <TableRow>
-                <TableCell>
-                  <p className="text-gray-700">Order</p>
-                </TableCell>
-                <TableCell>
-                  <p className="text-gray-700">Customer</p>
-                </TableCell>
-                <TableCell>
-                  <p className="text-gray-700">Reason</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Requested</p>
-                </TableCell>
-                <TableCell align="center">
-                  <p className="text-gray-700">Status</p>
-                </TableCell>
-                <TableCell align="right">
-                  <p className="text-gray-700">Actions</p>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
-                >
-                  <TableCell component="th" scope="row">
-                    {row.order?.id ? (
-                      <Link
-                        href={`/admin/orders/${row.order.id}`}
-                        className="font-medium text-sky-700 hover:underline"
-                      >
-                        {row.order.orderNumber ?? "View order"}
-                      </Link>
-                    ) : (
-                      <span className="text-neutral-400">—</span>
-                    )}
-                    <p className="text-xs text-gray-500">
-                      {row.order?.totalAmount != null
-                        ? formatCurrency(row.order.totalAmount)
-                        : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-medium">{row.user?.name || "—"}</p>
-                    <p className="text-xs text-gray-500">{row.user?.email}</p>
-                  </TableCell>
-                  <TableCell>
-                    <p className="max-w-[260px] whitespace-pre-wrap text-sm">
-                      {row.reason}
-                    </p>
-                    {row.note && (
-                      <p className="mt-1 max-w-[260px] whitespace-pre-wrap text-xs text-gray-500">
-                        {row.note}
-                      </p>
-                    )}
-                  </TableCell>
-                  <TableCell align="center">
-                    <p className="whitespace-nowrap text-sm">
-                      {formatDate(row.requestedAt)}
-                    </p>
-                  </TableCell>
-                  <TableCell align="center">
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs font-medium ${statusChip[row.status]}`}
-                    >
-                      {row.status}
-                    </span>
-                  </TableCell>
-                  <TableCell align="right">
-                    <div className="flex items-center justify-end gap-2">
-                      {row.status === "REQUESTED" && (
-                        <>
-                          <Button
-                            size="sm"
-                            disabled={actionMutation.isPending}
-                            onClick={() => act(row, "RETURN_APPROVED", "Approve")}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={actionMutation.isPending}
-                            onClick={() => act(row, "RETURN_REJECTED", "Reject")}
-                          >
-                            Reject
-                          </Button>
-                        </>
-                      )}
-                      {row.status === "APPROVED" && (
-                        <Button
-                          size="sm"
-                          disabled={actionMutation.isPending}
-                          onClick={() => act(row, "REFUNDED", "Mark refunded for")}
+        <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200/80 bg-neutral-50/80 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  <th className="py-3.5 px-4 sm:px-6">Order</th>
+                  <th className="py-3.5 px-4 sm:px-6">Customer</th>
+                  <th className="py-3.5 px-4">Reason</th>
+                  <th className="py-3.5 px-4 text-center">Requested</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 text-sm">
+                {rows.map((row) => (
+                  <tr key={row.id} className="hover:bg-neutral-50/60 transition-colors group">
+                    <td className="py-4 px-4 sm:px-6">
+                      {row.order?.id ? (
+                        <Link
+                          href={`/admin/returns/${row.id}`}
+                          className="inline-flex items-center gap-1 font-extrabold text-sky-700 hover:text-sky-900 hover:underline transition-colors group/link"
                         >
-                          Mark refunded
-                        </Button>
+                          {row.order.orderNumber ?? "View order"}
+                          <ArrowRight size={12} className="opacity-0 group-hover/link:opacity-100 transition-opacity" />
+                        </Link>
+                      ) : (
+                        <span className="text-neutral-400">—</span>
                       )}
-                      {(row.status === "REJECTED" ||
-                        row.status === "REFUNDED" ||
-                        row.status === "PROCESSING") && (
-                        <span className="text-xs text-gray-400">No action</span>
+                      {row.order?.totalAmount != null && (
+                        <p className="text-xs font-semibold text-neutral-500 mt-0.5">
+                          {formatCurrency(row.order.totalAmount)}
+                        </p>
                       )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                    </td>
+                    <td className="py-4 px-4 sm:px-6">
+                      <span className="block font-bold text-neutral-900">{row.user?.name || "—"}</span>
+                      <span className="block text-xs font-medium text-neutral-500">{row.user?.email}</span>
+                      <span className="block text-xs font-medium text-neutral-500">
+                        {row.order?.customerPhone || "No phone number"}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4 max-w-[280px]">
+                      <p className="text-sm font-medium text-neutral-800 whitespace-pre-wrap leading-relaxed line-clamp-3">
+                        {row.reason}
+                      </p>
+                      {row.note && (
+                        <p className="mt-1 text-xs text-neutral-500 whitespace-pre-wrap line-clamp-2">
+                          {row.note}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-4 px-4 text-center text-xs font-medium text-neutral-500 whitespace-nowrap">
+                      {formatDate(row.requestedAt)}
+                    </td>
+                    <td className="py-4 px-4 text-center">
+                      <AdminBadge variant={statusVariant[row.status]}>
+                        {row.status}
+                      </AdminBadge>
+                    </td>
+                    <td className="py-4 px-4 sm:px-6 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {row.status === "REQUESTED" && (
+                          <>
+                            <Button
+                              size="sm"
+                              disabled={actionMutation.isPending}
+                              onClick={() => act(row, "RETURN_APPROVED", "Approve")}
+                              className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                              <CheckCircle2 size={14} />
+                              Approve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={actionMutation.isPending}
+                              onClick={() => act(row, "RETURN_REJECTED", "Reject")}
+                              className="rounded-xl gap-1.5 border-red-200 text-red-700 hover:bg-red-50"
+                            >
+                              <XCircle size={14} />
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                        {row.status === "APPROVED" && (
+                          <Button
+                            size="sm"
+                            disabled={actionMutation.isPending}
+                            onClick={() => act(row, "REFUNDED", "Mark refunded for")}
+                            className="rounded-xl font-bold"
+                          >
+                            Mark Refunded
+                          </Button>
+                        )}
+                        {(row.status === "REJECTED" ||
+                          row.status === "REFUNDED" ||
+                          row.status === "PROCESSING") && (
+                          <span className="text-xs font-medium text-neutral-400 italic">No action</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {hasNextPage && (
-        <div className="mt-4 flex justify-center">
+        <div className="flex justify-center pt-2">
           <Button
-            variant="outline"
+            size="lg"
             onClick={() => fetchNextPage()}
             disabled={isFetchingNextPage}
+            className="rounded-full gap-2 px-8 font-bold shadow-md"
           >
-            {isFetchingNextPage ? "Loading…" : "Load more"}
+            {isFetchingNextPage ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <span>Load More Returns</span>
+            )}
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

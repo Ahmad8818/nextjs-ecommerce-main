@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck, ShoppingBag, ArrowRight } from "lucide-react";
 import useCart from "@/hooks/use-cart";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { formatCurrency } from "@/lib/currency";
 import { apiErrorMessage } from "@/lib/api-error";
 import AddressStep, { type AddressSelection } from "./address-step";
 import PaymentStep, { type PaymentSelection } from "./payment-step";
+import Container from "@/components/ui/container";
 
 interface QuoteResponse {
   currency: string;
@@ -140,20 +142,28 @@ export default function CheckoutClient() {
   if (authLoading || !isAuthenticated) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-neutral-400" />
+        <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
       </div>
     );
   }
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center gap-3 px-4 text-center">
-        <h1 className="text-2xl font-bold text-neutral-900">Your cart is empty</h1>
-        <p className="text-neutral-500">Add some items before checking out.</p>
-        <Link href="/shop">
-          <Button>Continue shopping</Button>
-        </Link>
-      </div>
+      <Container>
+        <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center gap-4 px-4 text-center py-16">
+          <div className="p-5 rounded-full bg-neutral-100 text-neutral-400">
+            <ShoppingBag size={48} />
+          </div>
+          <h1 className="text-2xl font-extrabold text-neutral-900 tracking-tight">Your checkout cart is empty</h1>
+          <p className="text-sm text-neutral-500 max-w-sm">Please add items to your cart before proceeding to checkout.</p>
+          <Link href="/shop">
+            <Button size="lg" className="rounded-full gap-2 px-7 mt-2">
+              <span>Return to Catalog</span>
+              <ArrowRight size={18} />
+            </Button>
+          </Link>
+        </div>
+      </Container>
     );
   }
 
@@ -170,131 +180,144 @@ export default function CheckoutClient() {
       ? "Calculated after address"
       : quote.deliveryCharge && quote.deliveryCharge > 0
       ? formatCurrency(quote.deliveryCharge)
-      : "Free";
+      : "Free Delivery";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="mb-6 text-2xl font-bold text-neutral-900 sm:text-3xl">Checkout</h1>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left: address + payment */}
-        <div className="space-y-6 lg:col-span-2">
-          <AddressStep onChange={setAddress} />
-          <PaymentStep onChange={setPayment} />
+    <Container>
+      <div className="py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8 border-b border-neutral-200/80 pb-5">
+          <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight sm:text-4xl">
+            Checkout
+          </h1>
+          <p className="text-sm text-neutral-500 mt-1">Review items, select address &amp; choose payment method</p>
         </div>
 
-        {/* Right: order summary (server-authoritative totals) */}
-        <div className="lg:col-span-1">
-          <div className="sticky top-24 rounded-lg border border-neutral-200 bg-white p-5">
-            <h2 className="text-base font-semibold text-neutral-900">Order summary</h2>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Left: address + payment */}
+          <div className="space-y-6 lg:col-span-2">
+            <AddressStep onChange={setAddress} />
+            <PaymentStep
+              onChange={setPayment}
+              amount={quote ? formatCurrency(quote.total) : "—"}
+            />
+          </div>
 
-            <ul className="mt-4 divide-y divide-neutral-100">
-              {items.map((item) => (
-                <li key={item.key} className="flex gap-3 py-3">
-                  <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded border bg-neutral-50">
-                    {item.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.image} alt={item.title} className="h-full w-full object-cover" />
-                    ) : null}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-neutral-900">{item.title}</p>
-                    <p className="truncate text-xs text-neutral-500">
-                      {[item.sizeName, item.color].filter(Boolean).join(" / ") || "—"} × {item.quantity}
+          {/* Right: order summary (server-authoritative totals) */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-24 rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-card space-y-5">
+              <h2 className="text-lg font-bold text-neutral-900 tracking-tight border-b border-neutral-100 pb-3">
+                Order Summary ({items.length} {items.length === 1 ? "item" : "items"})
+              </h2>
+
+              <ul className="divide-y divide-neutral-100 max-h-[320px] overflow-auto pr-1">
+                {items.map((item) => (
+                  <li key={item.key} className="flex items-center gap-3.5 py-3">
+                    <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl border border-neutral-200/80 bg-neutral-50">
+                      {item.image ? (
+                        <Image src={item.image} alt={item.title} fill className="object-cover" sizes="56px" />
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="truncate text-sm font-semibold text-neutral-900">{item.title}</p>
+                      <p className="truncate text-xs text-neutral-500">
+                        {[item.sizeName, item.color].filter(Boolean).join(" / ") || "—"} × {item.quantity}
+                      </p>
+                    </div>
+                    <p className="text-sm font-extrabold text-neutral-900">
+                      {formatCurrency(item.unitPrice * item.quantity)}
                     </p>
-                  </div>
-                  <p className="text-sm font-medium text-neutral-900">
-                    {formatCurrency(item.unitPrice * item.quantity)}
-                  </p>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
 
-            {hasIssues && quote?.issues?.length ? (
-              <div className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                {quote.issues[0]}
-              </div>
-            ) : null}
+              {hasIssues && quote?.issues?.length ? (
+                <div className="rounded-xl bg-amber-50 p-3.5 text-xs font-medium text-amber-800 border border-amber-200">
+                  {quote.issues[0]}
+                </div>
+              ) : null}
 
-            <div className="mt-4 space-y-2 border-t border-neutral-100 pt-4 text-sm">
-              {/* When a discount line is shown, Subtotal must be the pre-discount
-                  (original) amount so the column reconciles: original − discount
-                  + delivery = total. originalSubtotal === subtotal when nothing
-                  is discounted, so this is correct in both cases. */}
-              <Row
-                label="Subtotal"
-                value={quote ? formatCurrency(quote.originalSubtotal) : "—"}
-              />
-              {quote && quote.discountAmount > 0 && (
+              <div className="space-y-2.5 border-t border-neutral-100 pt-4 text-sm">
                 <Row
-                  label="Discount"
-                  value={`− ${formatCurrency(quote.discountAmount)}`}
-                  valueClass="text-emerald-600"
+                  label="Subtotal"
+                  value={quote ? formatCurrency(quote.originalSubtotal) : "—"}
                 />
+                {quote && quote.discountAmount > 0 && (
+                  <Row
+                    label="Discount"
+                    value={`− ${formatCurrency(quote.discountAmount)}`}
+                    valueClass="text-emerald-600 font-semibold"
+                  />
+                )}
+                <div className="flex items-center justify-between text-neutral-600">
+                  <span>Delivery</span>
+                  <span className="font-medium text-neutral-900">
+                    {quoteLoading ? "…" : deliveryLabel}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-neutral-100 pt-3 text-base font-bold">
+                  <span className="text-neutral-900">Total Due</span>
+                  <span className="text-2xl font-extrabold text-neutral-900 tracking-tight">
+                    {quote ? formatCurrency(quote.total) : "—"}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                size="lg"
+                className="w-full rounded-full gap-2 py-3.5 text-base shadow-md"
+                disabled={!canPlace}
+                onClick={() => placeOrder.mutate()}
+              >
+                {placeOrder.isPending ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Placing Order…
+                  </span>
+                ) : payment?.type === "STRIPE" ? (
+                  "Pay Now with Stripe"
+                ) : (
+                  "Place Order"
+                )}
+              </Button>
+
+              {!address?.complete && (
+                <p className="text-center text-xs font-medium text-amber-600 bg-amber-50 p-2 rounded-lg">
+                  * Select a shipping address to proceed
+                </p>
               )}
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-600">Delivery</span>
-                <span className="text-neutral-900">
-                  {quoteLoading ? "…" : deliveryLabel}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-t border-neutral-100 pt-3 text-base font-semibold">
-                <span className="text-neutral-900">Total</span>
-                <span className="text-neutral-900">
-                  {quote ? formatCurrency(quote.total) : "—"}
-                </span>
-              </div>
+              {address?.complete && !payment?.complete && (
+                <p className="text-center text-xs font-medium text-amber-600 bg-amber-50 p-2 rounded-lg">
+                  {payment?.isManual
+                    ? "* Enter payer details to proceed"
+                    : "* Choose a payment method to proceed"}
+                </p>
+              )}
+
+              <p className="flex items-center justify-center gap-1.5 text-xs text-neutral-400 text-center pt-2">
+                <ShieldCheck className="h-4 w-4 text-neutral-700" />
+                Price &amp; stock verified on server
+              </p>
             </div>
-
-            <Button className="mt-5 w-full" disabled={!canPlace} onClick={() => placeOrder.mutate()}>
-              {placeOrder.isPending ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Placing order…
-                </span>
-              ) : payment?.type === "STRIPE" ? (
-                "Pay now"
-              ) : (
-                "Place order"
-              )}
-            </Button>
-
-            {!address?.complete && (
-              <p className="mt-2 text-center text-xs text-neutral-400">
-                Add a shipping address to continue
-              </p>
-            )}
-            {address?.complete && !payment?.complete && (
-              <p className="mt-2 text-center text-xs text-neutral-400">
-                {payment?.isManual
-                  ? "Enter payer name and phone to continue"
-                  : "Select a payment method to continue"}
-              </p>
-            )}
-
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-neutral-400">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Prices &amp; totals are calculated securely on our server.
-            </p>
           </div>
         </div>
       </div>
-    </div>
+    </Container>
   );
 }
 
 function Row({
   label,
   value,
-  valueClass = "text-neutral-900",
+  valueClass = "text-neutral-900 font-semibold",
 }: {
   label: string;
   value: string;
   valueClass?: string;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-neutral-600">{label}</span>
+    <div className="flex items-center justify-between text-neutral-600">
+      <span>{label}</span>
       <span className={valueClass}>{value}</span>
     </div>
   );
 }
+

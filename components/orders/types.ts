@@ -65,6 +65,7 @@ export interface ClientReturnRequest {
   status: string;
   reason: string;
   note: string | null;
+  imageUrl?: string | null;
   createdAt: string;
 }
 
