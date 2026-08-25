@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { NextResponse } from "next/server";
+import { ok, serverError } from "@/lib/api-response";
 
 export async function GET(
   req: Request,
@@ -9,12 +9,8 @@ export async function GET(
 
   try {
     const sizes = await db.productSize.findMany({
-      where: {
-        productId: productId,
-      },
-      include: {
-        size: true,
-      },
+      where: { productId },
+      include: { size: true },
     });
 
     const sizeData = sizes.map((productSize) => ({
@@ -22,9 +18,9 @@ export async function GET(
       name: productSize.size.name,
     }));
 
-    return NextResponse.json(sizeData);
+    return ok(sizeData);
   } catch (error) {
-    console.error("Error fetching sizes for category:", error);
-    return NextResponse.json({ error: "Internal Server Error" });
+    console.error("[SIZES_PRODUCT_GET]", error);
+    return serverError("Internal Server Error");
   }
 }

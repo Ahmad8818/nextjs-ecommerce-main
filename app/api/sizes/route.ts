@@ -1,59 +1,44 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/authz";
 import { NextResponse } from "next/server";
+import { fromZod, notFound, ok, serverError } from "@/lib/api-response";
+import { sizeCreateSchema } from "@/lib/validations/admin";
 
 export async function POST(req: Request) {
   const gate = await requireAdmin();
   if (gate instanceof NextResponse) return gate;
 
   try {
-    const { categoryId, sizes } = await req.json();
+    const parsed = sizeCreateSchema.safeParse(await req.json());
+    if (!parsed.success) return fromZod(parsed.error);
+    const { categoryId, sizes } = parsed.data;
 
-    const category = await db.category.findUnique({
-      where: { id: categoryId },
-    });
-
-    if (!category) {
-      return NextResponse.json({ error: "Category not found" }, { status: 404 });
-    }
+    const category = await db.category.findUnique({ where: { id: categoryId } });
+    if (!category) return notFound("Category not found");
 
     const createdSizes = await Promise.all(
-      sizes.map(async (size: any) => {
-        return db.size.create({
-          data: { name: size },
-        });
-      })
+      sizes.map((name) => db.size.create({ data: { name } }))
     );
-
-    const categorySizeCreateManyInput = createdSizes.map((size) => ({
-      categoryId,
-      sizeId: size.id,
-    }));
 
     const createdCategorySizes = await Promise.all(
-      categorySizeCreateManyInput.map(async (input) => {
-        return db.categorySize.create({
-          data: input,
-        });
-      })
+      createdSizes.map((size) =>
+        db.categorySize.create({ data: { categoryId, sizeId: size.id } })
+      )
     );
 
-    return NextResponse.json({
-      createdCategorySizes,
-      message: "Sizes added successfully",
-    });
+    return ok({ createdCategorySizes, message: "Sizes added successfully" });
   } catch (error) {
     console.error("[SIZES_POST]", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return serverError("Internal Server Error");
   }
 }
 
 export async function GET() {
   try {
     const sizes = await db.size.findMany();
-    return NextResponse.json(sizes);
+    return ok(sizes);
   } catch (error) {
     console.error("[SIZES_GET]", error);
-    return NextResponse.json({ error: "Error getting sizes." }, { status: 500 });
+    return serverError("Error getting sizes.");
   }
 }

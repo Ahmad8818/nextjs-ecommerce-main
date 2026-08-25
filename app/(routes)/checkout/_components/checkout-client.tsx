@@ -217,7 +217,14 @@ export default function CheckoutClient() {
             ) : null}
 
             <div className="mt-4 space-y-2 border-t border-neutral-100 pt-4 text-sm">
-              <Row label="Subtotal" value={quote ? formatCurrency(quote.subtotal) : "—"} />
+              {/* When a discount line is shown, Subtotal must be the pre-discount
+                  (original) amount so the column reconciles: original − discount
+                  + delivery = total. originalSubtotal === subtotal when nothing
+                  is discounted, so this is correct in both cases. */}
+              <Row
+                label="Subtotal"
+                value={quote ? formatCurrency(quote.originalSubtotal) : "—"}
+              />
               {quote && quote.discountAmount > 0 && (
                 <Row
                   label="Discount"

@@ -114,7 +114,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  @@index([role])
+  @@index([role, createdAt])
   @@index([clerkUserId])
 }
 
@@ -185,6 +185,11 @@ model Product {
   @@index([categoryId])
   @@index([slug])
   @@index([featured])
+  // Hot catalog paths: default grid sort is [createdAt desc, id desc]; the
+  // price-low/high sort + price-range filter sort/filter on `price`. Both were
+  // full scans before (product-service listProducts). (Phase 5 perf)
+  @@index([createdAt])
+  @@index([price])
 }
 
 model ProductVariant {
@@ -209,6 +214,10 @@ model ProductVariant {
 
   @@index([productId])
   @@index([active])
+  // Low/out-of-stock alert scan orders by [stockQuantity asc] (AD-12); inventory
+  // "all" pagination sorts by [updatedAt desc, id desc]. (Phase 5 perf)
+  @@index([stockQuantity])
+  @@index([updatedAt])
 }
 
 model Category {
@@ -317,6 +326,9 @@ model Deal {
   @@index([startAt])
   @@index([endAt])
   @@index([targetType])
+  // getLiveDeals runs on nearly every catalog read (where active + endAt window,
+  // orderBy endAt). Compound serves the active-equality + endAt range/sort. (Phase 5 perf)
+  @@index([active, endAt])
 }
 
 // ─────────────────────────── Orders ──────────────────────────────────
@@ -358,9 +370,15 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  @@index([userId])
-  @@index([orderStatus])
-  @@index([paymentStatus])
+  // Compound indexes serve filter+sort together (all order lists sort by
+  // [createdAt desc, id desc]): per-user history filters userId; admin lists
+  // filter orderStatus/paymentStatus; the dashboard realised-revenue aggregate
+  // + monthly series filter isPaid (previously unindexed). These supersede the
+  // old standalone userId/orderStatus/paymentStatus indexes as prefixes. (Phase 5 perf)
+  @@index([userId, createdAt])
+  @@index([orderStatus, createdAt])
+  @@index([paymentStatus, createdAt])
+  @@index([isPaid, createdAt])
   @@index([createdAt])
   @@index([orderNumber])
   @@index([idempotencyKey])
@@ -492,7 +510,7 @@ model ReturnRequest {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@index([userId])
-  @@index([status])
+  @@index([status, requestedAt])
 }
 
 // ─────────────────────────── Ops / Settings ──────────────────────────
@@ -507,9 +525,12 @@ model Notification {
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
 
-  @@index([read])
+  // Bell is polled every 30s: unread list filters read:false + orderBy createdAt;
+  // the plain list orders by createdAt; every emit does a dedupe lookup on
+  // (type, entityId, read). (Phase 5 perf)
+  @@index([read, createdAt])
   @@index([createdAt])
-  @@index([type])
+  @@index([entityId, type])
 }
 
 model StoreSettings {

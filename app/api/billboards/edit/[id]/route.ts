@@ -11,6 +11,9 @@ import { badRequest, fromZod, ok, serverError } from "@/lib/api-response";
 import { billboardUpdateSchema } from "@/lib/validations/catalog";
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const gate = await requireAdmin();
+  if (gate instanceof NextResponse) return gate;
+
   const { id } = params;
   try {
     const billboard = await db.billboard.findUnique({ where: { id } });

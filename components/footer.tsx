@@ -1,17 +1,12 @@
 import Link from "next/link";
 import Logo from "./Logo";
 import { siteConfig } from "@/config/site";
+import FooterAccountLinks from "./footer-account-links";
 
 const shopLinks = [
   { label: "All Products", href: "/shop" },
   { label: "Featured", href: "/featured" },
   { label: "Deals & Offers", href: "/deals" },
-];
-
-const accountLinks = [
-  { label: "Sign in", href: "/login" },
-  { label: "Create account", href: "/signup" },
-  { label: "Your cart", href: "/cart" },
 ];
 
 const Footer = () => {
@@ -54,18 +49,7 @@ const Footer = () => {
             <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-900">
               Account
             </h3>
-            <ul className="mt-4 space-y-2">
-              {accountLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-neutral-500 transition hover:text-neutral-900"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <FooterAccountLinks />
           </div>
         </div>
 

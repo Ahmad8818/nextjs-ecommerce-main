@@ -1,4 +1,5 @@
-import ProductGrid from "@/components/store/product-grid";
+import { Suspense } from "react";
+import ProductGrid, { ProductGridSkeleton } from "@/components/store/product-grid";
 
 export const metadata = {
   title: "Featured | Kemal Store",
@@ -7,7 +8,9 @@ export const metadata = {
 
 const FeaturedPage = () => {
   return (
-    <ProductGrid featured emptyMessage="No featured products yet." />
+    <Suspense fallback={<ProductGridSkeleton />}>
+      <ProductGrid featured emptyMessage="No featured products yet." />
+    </Suspense>
   );
 };
 

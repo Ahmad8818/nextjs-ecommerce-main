@@ -155,6 +155,15 @@ export const adminReturnListQuerySchema = z.object({
 export type AdminReturnListQuery = z.infer<typeof adminReturnListQuerySchema>;
 
 // ── Size management ─────────────────────────────────────────────────────
+export const sizeCreateSchema = z.object({
+  categoryId: z.string().trim().min(1, "Category is required"),
+  sizes: z
+    .array(z.string().trim().min(1).max(60))
+    .min(1, "Provide at least one size")
+    .max(50, "Too many sizes at once"),
+});
+export type SizeCreateInput = z.infer<typeof sizeCreateSchema>;
+
 export const sizeUpdateSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(60),
 });

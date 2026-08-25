@@ -80,26 +80,35 @@ export interface DashboardStats {
   lowStockItems: InventoryRow[];
 }
 
-/** Sum current-year paid revenue into 12 monthly buckets for the chart. */
+/**
+ * Current-year paid revenue in 12 monthly buckets for the chart.
+ *
+ * Each month is a bounded, index-backed aggregate (`@@index([isPaid, createdAt])`)
+ * that sums `totalAmount` **in the database** — we never materialise a year of
+ * order rows in Node just to sum them (Performance Rules: bounded queries,
+ * projections, no unbounded "all orders" load). The 12 aggregates run
+ * concurrently, so wall-clock stays ~one round-trip even as order volume grows.
+ * `Date.UTC(year, 12, 1)` correctly rolls into next-year Jan 1, so December's
+ * upper bound is right.
+ */
 async function monthlyRevenueSeries(): Promise<{ name: string; total: number }[]> {
-  const now = new Date();
-  const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
-  const orders = await db.order.findMany({
-    where: {
-      ...REALISED_ORDER_WHERE,
-      createdAt: { gte: startOfYear },
-    },
-    select: { createdAt: true, totalAmount: true },
-  });
+  const year = new Date().getUTCFullYear();
 
-  const buckets = MONTHS.map((name) => ({ name, total: 0 }));
-  for (const order of orders) {
-    const month = order.createdAt.getUTCMonth();
-    buckets[month].total += order.totalAmount ?? 0;
-  }
+  const totals = await Promise.all(
+    MONTHS.map((_name, month) => {
+      const gte = new Date(Date.UTC(year, month, 1));
+      const lt = new Date(Date.UTC(year, month + 1, 1));
+      return db.order
+        .aggregate({
+          _sum: { totalAmount: true },
+          where: { ...REALISED_ORDER_WHERE, createdAt: { gte, lt } },
+        })
+        .then((agg) => Math.round(agg._sum.totalAmount ?? 0));
+    })
+  );
+
   // Whole rupees for a clean axis.
-  for (const b of buckets) b.total = Math.round(b.total);
-  return buckets;
+  return MONTHS.map((name, i) => ({ name, total: totals[i] }));
 }
 
 /** Top products by units sold across paid orders (immutable snapshot names). */

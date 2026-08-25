@@ -35,6 +35,7 @@ const CartItem: React.FC<CartItemProps> = ({ data }) => {
             src={data.image}
             alt={data.title}
             className="object-cover object-center"
+            sizes="(max-width: 640px) 96px, 192px"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs text-neutral-400">

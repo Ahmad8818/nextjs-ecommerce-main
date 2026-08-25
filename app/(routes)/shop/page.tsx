@@ -1,4 +1,5 @@
-import ProductGrid from "@/components/store/product-grid";
+import { Suspense } from "react";
+import ProductGrid, { ProductGridSkeleton } from "@/components/store/product-grid";
 
 export const metadata = {
   title: "Shop | Kemal Store",
@@ -19,11 +20,13 @@ const ShopPage = ({
           Showing results for <span className="font-bold">{`"${q}"`}</span>
         </p>
       )}
-      <ProductGrid
-        emptyMessage={
-          q ? `There are no products that match "${q}"` : "No products found."
-        }
-      />
+      <Suspense fallback={<ProductGridSkeleton />}>
+        <ProductGrid
+          emptyMessage={
+            q ? `There are no products that match "${q}"` : "No products found."
+          }
+        />
+      </Suspense>
     </>
   );
 };

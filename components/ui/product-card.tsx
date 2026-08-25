@@ -7,11 +7,16 @@ import { formatCurrency } from "@/lib/currency";
 
 interface ProductCardProps {
   data: StoreProduct;
+  /**
+   * Mark the image as high-priority (eager + preload) for above-the-fold cards.
+   * Grids pass this for the first row so the LCP image isn't lazy-loaded.
+   */
+  priority?: boolean;
 }
 
 const titleCase = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const ProductCard: React.FC<ProductCardProps> = ({ data }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => {
   const router = useRouter();
 
   const handleClick = () => router.push(`/product/${data?.id}`);
@@ -33,6 +38,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ data }) => {
             src={data.image}
             alt={data.title}
             fill
+            priority={priority}
             className="object-cover rounded-md opacity-0 transition-all duration-300 group-hover:scale-105"
             onLoad={(event) =>
               event.currentTarget.classList.remove("opacity-0")

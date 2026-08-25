@@ -3,7 +3,7 @@ import PaymentMethodForm from "../_components/payment-method-form";
 
 const NewPaymentMethodPage = () => {
   return (
-    <div className="p-4 mt-2 w-3/4 max-md:w-full mx-auto">
+    <div className="p-4 mt-2 w-full max-w-6xl mx-auto">
       <TitleHeader
         title="Add payment method"
         description="Add Stripe, JazzCash, Easypaisa or Bank Transfer"

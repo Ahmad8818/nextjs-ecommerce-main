@@ -1,14 +1,26 @@
 import { db } from "@/lib/db";
 import { changePasswordSchema } from "@/lib/validations/auth";
-import { fromZod, ok, serverError, badRequest, unauthorized } from "@/lib/api-response";
+import {
+  fromZod,
+  ok,
+  serverError,
+  badRequest,
+  unauthorized,
+  tooManyRequests,
+} from "@/lib/api-response";
 import { getCurrentUser } from "@/lib/authz";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
+
+    // Defense-in-depth: throttle password-change attempts per account.
+    const rl = rateLimit(`change-password:${user.id}`, 5, 60_000);
+    if (!rl.success) return tooManyRequests();
 
     const parsed = changePasswordSchema.safeParse(await req.json());
     if (!parsed.success) return fromZod(parsed.error);

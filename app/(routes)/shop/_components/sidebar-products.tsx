@@ -16,7 +16,7 @@ const SidebarProducts = async () => {
   }
 
   return (
-    <div className="w-1/6 max-sm:w-full p-4 flex flex-col gap-y-1">
+    <div className="w-full sm:w-56 lg:w-64 sm:shrink-0 p-4 flex flex-col gap-y-1">
       <p className="font-semibold mt-1">Category</p>
       <SidebarItems category={categories} />
       <PriceInput />

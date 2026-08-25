@@ -11,6 +11,9 @@
     "prisma:push": "dotenv -e .env.local -- prisma db push",
     "prisma:studio": "dotenv -e .env.local -- prisma studio",
     "seed": "dotenv -e .env.local -- node prisma/seed.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:env": "dotenv -e .env.local -- node scripts/check-env.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -18,9 +21,6 @@
     "@emotion/react": "^11.11.1",
     "@emotion/styled": "^11.11.0",
     "@headlessui/react": "^1.7.17",
-    "@material-ui/core": "^4.11.3",
-    "@material-ui/icons": "^4.11.3",
-    "@material/icon-button": "^14.0.0",
     "@mui/icons-material": "^5.14.18",
     "@mui/material": "^5.15.4",
     "@mui/styles": "^5.15.4",
@@ -40,7 +40,6 @@
     "embla-carousel-react": "^8.0.0-rc17",
     "jose": "^6.2.10",
     "lucide-react": "^0.293.0",
-    "material-ui-search-bar": "^1.0.1",
     "moment-timezone": "^0.5.43",
     "next": "14.0.3",
     "nextjs-toploader": "^1.6.4",
@@ -48,8 +47,6 @@
     "react": "^18",
     "react-dom": "^18",
     "react-hot-toast": "^2.4.1",
-    "react-paginate": "^8.2.0",
-    "react-query": "^3.39.3",
     "recharts": "^2.10.4",
     "stripe": "^14.9.0",
     "tailwind-merge": "^2.0.0",
@@ -68,6 +65,7 @@
     "postcss": "^8",
     "prisma": "^5.8.0",
     "tailwindcss": "^3.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.11"
   }
 }

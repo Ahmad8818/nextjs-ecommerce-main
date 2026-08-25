@@ -18,6 +18,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import toast from "react-hot-toast";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type Size = {
   id: string;
@@ -30,7 +31,7 @@ const TableSizes = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
 
-  const { error, data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["sizes"],
     queryFn: async () => {
       const { data } = await axios.get("/api/sizes");
@@ -90,8 +91,21 @@ const TableSizes = () => {
     deleteMutation.mutate(size.id);
   };
 
-  if (isLoading) return <Spinner />;
-  if (error) return <p>Something went wrong!</p>;
+  if (isLoading)
+    return (
+      <div className="flex justify-center py-20">
+        <Spinner />
+      </div>
+    );
+  if (isError)
+    return (
+      <div className="flex flex-col items-center gap-3 py-20">
+        <p className="text-gray-600">Something went wrong loading sizes.</p>
+        <Button variant="outline" onClick={() => refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
 
   return (
     <>

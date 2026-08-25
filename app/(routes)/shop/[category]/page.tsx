@@ -1,4 +1,5 @@
-import ProductGrid from "@/components/store/product-grid";
+import { Suspense } from "react";
+import ProductGrid, { ProductGridSkeleton } from "@/components/store/product-grid";
 import { siteConfig } from "@/config/site";
 import { type Metadata } from "next";
 
@@ -20,10 +21,12 @@ export async function generateMetadata({
 const CategoryPage = ({ params }: { params: { category: string } }) => {
   const category = decodeURIComponent(params.category);
   return (
-    <ProductGrid
-      category={category}
-      emptyMessage={`No products in "${titleCase(category)}" yet.`}
-    />
+    <Suspense fallback={<ProductGridSkeleton />}>
+      <ProductGrid
+        category={category}
+        emptyMessage={`No products in "${titleCase(category)}" yet.`}
+      />
+    </Suspense>
   );
 };
 

@@ -25,10 +25,8 @@ Full Stack E-Commerce platform with admin panel and online store within a single
 
 #### User Management
 
-- **Add New Users:**
-  - Enhance user experience by adding new users.
-- **Assign Administrator Privileges:**
-  - Assign administrator privileges to users from the Admin Panel.
+- **Role Management:**
+  - View registered users and promote/demote administrators (server-validated; guards against removing the last admin or self-demotion).
  
 ### Store
 
@@ -68,14 +66,15 @@ Full Stack E-Commerce platform with admin panel and online store within a single
  
 
 ## Technologies Used
-- Next.js
-- React
-- TypeScript
-- MongoDB
-- Cloudinary
-- ShadCN
-- Tailwind CSS
-- Material-UI
+- Next.js 14 (App Router)
+- React 18 + TypeScript
+- Prisma + MongoDB
+- Cloudinary (all media)
+- Stripe + manual payments (JazzCash / Easypaisa / Bank Transfer)
+- Clerk (Google OAuth only) + custom JWT sessions (jose) & bcrypt passwords
+- React Query (server state) + Zustand (cart/UI)
+- Zod (validation), Nodemailer (OTP / password reset)
+- Tailwind CSS + Radix + MUI table + Recharts
 
 
 ## Screenshots
@@ -136,6 +135,64 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
 ## Learn More
+
+## Production Setup & Deployment
+
+### 1. Prerequisites
+- Node.js 18+
+- A MongoDB database (Atlas recommended)
+- A Cloudinary account (all media — products, billboards, categories, payment proofs)
+- *(Optional)* Stripe account (card payments), Clerk app (Google sign-in), SMTP provider (OTP / reset emails)
+
+### 2. Environment variables (`.env.local`)
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ always | MongoDB connection string (`mongodb+srv://…`). |
+| `AUTH_SECRET` | ✅ always | Session-JWT signing secret, **≥ 16 chars**. |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | ✅ for media | Server-only; never exposed to the client. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` | for Google login | Clerk is used **only** as a Google OAuth provider. |
+| `STRIPE_API_KEY` | for Stripe | Secret key (`sk_…`). |
+| `STRIPE_WEBHOOK_SECRET` | for Stripe | **Must start with `whsec_`** — the webhook is the authoritative payment confirmation. |
+| `NEXT_PUBLIC_APP_URL` (or `APP_URL`) | for Stripe | Public base URL for Stripe success/cancel redirects (falls back to `http://localhost:3000`). |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | for email | If unset, OTP/reset codes are logged to the server console (dev only). |
+| `ADMIN_EMAILS` | recommended | Comma-separated allowlist; matching emails are promoted to `ADMIN` on signup. |
+
+Manual payment methods (JazzCash / Easypaisa / Bank Transfer) work **without** Stripe.
+
+### 3. Install, migrate, seed
+
+```bash
+npm install
+npm run prisma:generate      # generate the Prisma client
+npm run prisma:push          # sync schema + indexes to MongoDB
+npm run seed                 # seed default payment methods + delivery charges (idempotent)
+```
+
+### 4. Validate configuration before deploy
+
+```bash
+npm run check:env
+```
+
+Fails (exit 1) on missing core vars or a mis-typed `STRIPE_WEBHOOK_SECRET`; warns on partial config. Wire it into CI ahead of `npm run build`.
+
+### 5. Build & run
+
+```bash
+npm run build
+npm run start
+```
+
+### 6. Stripe webhook
+
+Point a Stripe webhook at `POST /api/webhook` for `checkout.session.completed` and `checkout.session.expired`, and set `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret (`whsec_…`). Locally: `stripe listen --forward-to localhost:3000/api/webhook`. The success URL is never trusted — the webhook is the sole confirmation.
+
+### 7. First admin
+
+Add the admin's email to `ADMIN_EMAILS` before they sign up, or promote an existing user directly in the database (`role = "ADMIN"`).
+
+## Learn More (Next.js)
 
 To learn more about Next.js, take a look at the following resources:
 

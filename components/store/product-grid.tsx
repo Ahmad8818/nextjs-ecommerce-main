@@ -26,6 +26,19 @@ const SkeletonCard = () => (
   </div>
 );
 
+/**
+ * Standalone skeleton for Suspense fallbacks. ProductGrid calls
+ * useSearchParams(), which requires a Suspense boundary in the parent route
+ * (Next 14) — otherwise the whole route deopts to client rendering.
+ */
+export const ProductGridSkeleton = () => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {Array.from({ length: 6 }).map((_, i) => (
+      <SkeletonCard key={i} />
+    ))}
+  </div>
+);
+
 const ProductGrid: React.FC<ProductGridProps> = ({
   category,
   featured,
@@ -118,8 +131,8 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {items.map((product) => (
-          <ProductCard key={product.id} data={product} />
+        {items.map((product, index) => (
+          <ProductCard key={product.id} data={product} priority={index < 3} />
         ))}
       </div>
 

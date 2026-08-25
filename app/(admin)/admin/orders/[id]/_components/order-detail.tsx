@@ -161,7 +161,11 @@ export default function OrderDetail({ id }: { id: string }) {
 
             <div className="mt-4 space-y-2 border-t border-neutral-100 pt-4 text-sm">
               {order.subtotal != null && (
-                <Row label="Subtotal" value={formatCurrency(order.subtotal)} />
+                // Pre-discount subtotal so original − discount + delivery = total.
+                <Row
+                  label="Subtotal"
+                  value={formatCurrency(order.subtotal + (order.discountAmount ?? 0))}
+                />
               )}
               {order.discountAmount != null && order.discountAmount > 0 && (
                 <Row

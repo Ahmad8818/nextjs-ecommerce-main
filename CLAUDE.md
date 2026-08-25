@@ -354,8 +354,10 @@ work; critical security cases pass; no obvious production-breaking errors.
       `next/image` rejects (host not in `next.config.js`) → crashed `/shop`; `next.config.js` correctly
       allowlists `res.cloudinary.com`+`img.clerk.com` (the real hosts), so the seed was switched to a
       Cloudinary URL (`scripts/seed-test-product.mjs`). Not a production bug.
-- [ ] Minor: a pre-existing "setState during render" React warning originates in `components/store/product-grid.tsx`
-      / `components/ui/product-card.tsx` (non-fatal). Revisit during Phase 5 polish.
+- [x] Minor: the previously-noted "setState during render" React warning in `components/store/product-grid.tsx`
+      / `components/ui/product-card.tsx` is **resolved** — audited in Phase 5 Chunk D: `product-card.tsx` holds no
+      React state at all (click → `router.push`, image fade via `onLoad` DOM class toggle), and `product-grid.tsx`
+      does its work in `useEffect` (IntersectionObserver). No setState-in-render pattern remains in either file.
 
 ---
 
@@ -748,6 +750,155 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
 
 ---
 
+## Phase 5 Progress Log
+
+### Completed (Chunk A — security/authz audit, UX states, dep cleanup, indexes; prior session)
+- [x] **API security/authorization hardening:** added zod validation (`sizeCreateSchema`) + consistent
+      `{error,details?}` shapes to the previously-unvalidated `POST /api/sizes` and the two other size routes;
+      added the missing `requireAdmin` gate to `GET /api/billboards/edit/[id]`; per-account rate-limit on
+      `POST /api/auth/change-password`; **deleted a dead unbounded `/api/orders` collection route** (had returned
+      all orders — an IDOR/perf risk superseded by the customer-scoped `/api/account/orders` + admin
+      `/api/admin/orders`).
+- [x] **UX states / infinite-loading deopt fix:** exported `ProductGridSkeleton` and wrapped `useSearchParams`
+      consumers in `<Suspense>` on `/shop`, `/shop/[category]`, `/featured` (fixes the Next.js CSR-bailout
+      build deopt); styled the error/retry state in `table-sizes.tsx`.
+- [x] **Responsive admin polish:** widened 19 admin `page.tsx` containers (`w-3/4` → `w-full max-w-6xl`) so
+      admin tables use the viewport and scroll horizontally instead of breaking.
+- [x] **Dependency cleanup:** removed 6 dead deps (`@material-ui/core`, `@material-ui/icons`,
+      `@material/icon-button`, `material-ui-search-bar`, `react-paginate`, legacy `react-query` v3) now that all
+      usages are eliminated (per Technology Rules). `@mui/*` v5 + `@tanstack/react-query` v5 remain the canonical libs.
+- [x] **DB indexes:** schema `@@index` set synced to Atlas via `prisma db push` (added across the production
+      models for the real query patterns — order lists, notifications, inventory, catalog cursors).
+
+### Completed (Chunk B — pricing-display reconciliation fix + audit + build/env validation; this session, 2026-08-25)
+- [x] **Correctness fix — order-summary discount/subtotal reconciliation** (4 views). The server math was
+      always correct (`total = discounted subtotal + delivery`, NO tax), but the UI showed the *already-
+      discounted* `subtotal` on the same panel as a separate "Discount −₨X" line, so the column visibly failed
+      to reconcile (e.g. ₨1,350 − ₨150 + ₨150 delivery ≠ shown total ₨1,500). Fixed to display the *pre-discount*
+      amount on the Subtotal row so `original − discount + delivery = total` in every case:
+      • `app/(routes)/checkout/_components/checkout-client.tsx` → uses the quote's `originalSubtotal`
+        (`/api/checkout/preview` already returns it).
+      • `app/(routes)/checkout/success/_components/success-client.tsx`, `app/(routes)/account/orders/[id]/page.tsx`,
+        `app/(admin)/admin/orders/[id]/_components/order-detail.tsx` → the persisted `Order` has NO
+        `originalSubtotal` column, so they reconstruct it as `subtotal + (discountAmount ?? 0)` — provably equal to
+        the server's `originalSubtotal` (checkout-service: `discountAmount = round2(originalSubtotal − subtotal)`)
+        and a no-op when there is no discount. Display-only change; server pricing/authoritative totals untouched.
+        Live-verified on `/checkout`: Subtotal ₨1,500 / Discount −₨150 / Delivery ₨150 / Total ₨1,500 ✓.
+- [x] **Full API authorization audit (clean).** 56 route files / 81 handlers mapped: **29 admin routes** gated by
+      `requireAdmin()`, **11 customer routes** gated by `requireUser()` (ownership enforced in the service layer →
+      IDOR returns 404), **7 auth mutations + `/api/checkout`** rate-limited. The remaining ungated routes are all
+      legitimately public **read-only** endpoints — `sizes/[id]` (category sizes), `sizes/product/[productId]`,
+      `product/category/[id]`, `search`, `payment-methods` (sanitized — gateway creds stripped) — plus `webhook`
+      (Stripe-signature gated) and the auth routes (rate-limited, no session yet). `change-password` correctly
+      reads the session via `getCurrentUser()` (401 if absent) + verifies the current password server-side. No
+      mutation or customer-data route is missing a gate.
+- [x] **Build exit-criterion validated.** Clean `rm -rf .next && npm run build` **succeeds** (exit 0; full route
+      table generated). Only benign warnings remain (Browserslist freshness; a third-party `setImmediate` Edge-
+      runtime notice from React's `scheduler` pulled in by the Clerk middleware — not from our code). `npx tsc
+      --noEmit` clean; `npm run lint` = "✔ No ESLint warnings or errors". **Gotcha documented:** running
+      `next build` while the preview `next dev` server writes the same `.next` dir corrupts chunks (`Cannot find
+      module './779.js'` during "Collecting page data") — always stop the dev server (or build in isolation)
+      before a build validation.
+- [x] **Production env validation (`npm run check:env`).** New self-contained `scripts/check-env.mjs`
+      (run via the repo's `dotenv -e .env.local --` convention) classifies env into CORE (always required:
+      `DATABASE_URL`, `AUTH_SECRET`≥16) + all-or-nothing FEATURE groups (Cloudinary, Clerk/Google, SMTP, Stripe),
+      with format checks; exit 1 on any error (CI-gate friendly). Run against the live `.env.local` it correctly
+      **flags MR-5 as the one error** (`STRIPE_WEBHOOK_SECRET` is not a `whsec_`), and warns on empty SMTP (dev
+      console fallback), missing `NEXT_PUBLIC_APP_URL`/`APP_URL` (Stripe would redirect to `http://localhost:3000`),
+      and missing `ADMIN_EMAILS`; Cloudinary + Clerk are NOT flagged → both are properly configured (consistent
+      with working uploads + Google OAuth). No runtime code path touched (cannot break build/dev).
+
+### Completed (Chunk C — unit test suite for the money/state-machine core + deployment docs; this session, 2026-08-25)
+- [x] **Deployment readiness (README).** Added a full "## Production Setup & Deployment" section: prerequisites,
+      an env-var matrix (required/notes for DATABASE_URL, AUTH_SECRET, Cloudinary, Clerk, Stripe API+webhook,
+      app URL, SMTP, ADMIN_EMAILS), install/migrate/seed commands, `npm run check:env`, build/start, Stripe
+      webhook setup (`POST /api/webhook`, `stripe listen --forward-to localhost:3000/api/webhook`), first-admin
+      bootstrap. Corrected the tech stack (removed Material-UI) and the stale "Add New Users" bullet (Phase-4
+      role management, no user creation).
+- [x] **Test framework installed** — `vitest@^4` as a devDependency (dev-only; **not imported by any route/app
+      code**, so the Next build graph is untouched). Config authored as **`vitest.config.mts`** (ESM, so Vite loads
+      it natively with no deprecation warning; `.mts` is NOT matched by the tsconfig `**/*.ts` include, so it's
+      excluded from the type gate). Alias `@/` → project root mirrors tsconfig `paths`. Scripts: `npm test`
+      (`vitest run`) + `npm run test:watch`.
+- [x] **Unit tests — the "server is the source of truth for price / no arbitrary transitions" core (45 tests,
+      all green).** The most valuable pure logic, and exactly where the Chunk-B discount bug lived:
+      • `tests/pricing.test.ts` — `lib/services/pricing.ts` money math: `applyDealToPrice` (%/FIXED/BXGY,
+        clamp-at-0), `computeEffectivePrice` (best-of-many deals wins; **AD-8 precedence proven — a live deal
+        beats the product-discount fallback even when the fallback is cheaper**; 0%-deal not on-sale; FIXED
+        clamp), `normalizeVariant` (available = stock−reserved clamped ≥0; inactive ⇒ not purchasable; default
+        threshold 5 + LOW/OUT/IN boundaries; effective-price passthrough), `summarizePricing` (min/max effective,
+        original-at-min, discount %, **inactive variants excluded from the displayed floor**, no-sale ⇒ null %),
+        `aggregateStock` (sum availability, status vs max threshold), `buildDealBadges` (%/PKR/BXGY labels,
+        BXGY needs buyX+getY, product-discount fallback only when no deal badges).
+      • `tests/currency.test.ts` — `lib/currency.formatCurrency`: ₨ prefix, thousands grouping, `withSymbol:false`,
+        explicit decimals, default whole-rupee rounding, non-finite → `₨ 0`, and **never emits `$`/`USD`** (AD-5).
+        (Assertions avoid ICU-version-sensitive 6-digit lakh grouping.)
+      • `tests/order-state-machine.test.ts` — `lib/services/order-service.ts` (`@/lib/db` mocked so no Prisma
+        engine loads): `canTransition`/`nextTransitions` (valid forward edges; illegal/backward rejected;
+        CANCELLED/RETURN_REJECTED/REFUNDED terminal; **invariants: no self-loops, every target is a real
+        `OrderStatus`**) + `customerCanCancel` (PENDING/PAYMENT_PENDING only) + `customerCanReturn` (DELIVERED only).
+      • Verified: `npm test` → **3 files / 45 tests passed**; `npx tsc --noEmit` clean **with the tests in the
+        graph** (they're type-checked too); `tests/` is outside the default `next lint`/build lint dirs, so no
+        lint/build regression. Build graph unchanged ⇒ the previously-validated clean `npm run build` still holds.
+
+### Completed (Chunk D — storefront UX polish + image-performance pass + full-route smoke + clean prod build; this session, 2026-08-25)
+- [x] **Footer Account column is now session-aware** (real navigation correctness — a logged-in user no longer
+      sees "Sign in / Create account"). Split the static server `Footer` so its Account list is a new client
+      component `components/footer-account-links.tsx` (`useAuth()` → guest links `Sign in`/`Create account`/`Your
+      cart` by default, matching SSR for stable hydration, swapping to `My account`/`My orders`/`Your cart` once
+      `/api/auth/me` resolves — mirrors the navbar `AccountMenu`). `components/footer.tsx` stays a server component
+      that renders `<FooterAccountLinks/>`. **Runtime-verified**: under the live admin session the footer rendered
+      the member links.
+- [x] **Shop sidebar width fixed** — `app/(routes)/shop/_components/sidebar-products.tsx` `w-1/6` (cramped on wide
+      desktops) → `w-full sm:w-56 lg:w-64 sm:shrink-0` (256 px fixed at `lg`, 224 px at `sm`, full-width stacked on
+      mobile). Verified the class applies live.
+- [x] **Image-performance pass (Cloudinary/next-image; Performance Rules — optimized images, no layout shift).**
+      Audited **every** `<Image>` usage: all `fill` images already carried `sizes` **except the cart thumbnail** —
+      added `sizes="(max-width: 640px) 96px, 192px"` to `app/(routes)/cart/_components/cart-item.tsx` (matches its
+      `h-24 w-24 sm:h-48 sm:w-48` box, so Next stops serving a full-width source). Admin table/preview images all
+      use fixed `width`/`height` (fine). **LCP fix:** the first product image on listing pages was lazy-loaded —
+      added an optional `priority?: boolean` prop to `components/ui/product-card.tsx` and set `priority={index < 3}`
+      for the first row in `components/store/product-grid.tsx` (shop/featured/deals/category). **Runtime-verified**:
+      the first-row product `<img>`s now render `fetchpriority="high"` + eager (no `loading="lazy"`) while keeping
+      `sizes`; the stale dev-buffer "missing sizes"/LCP warnings do not reflect the live DOM.
+- [x] **AD-5 currency-leak audit — clean.** Swept `**/*.{ts,tsx}` for `USD|\$[0-9]|dollar`: only benign hits
+      (the currency test's negative assertions, explanatory comments, and `settings-service.ts`'s `LOCALE_BY_CODE`
+      lookup table where PKR is the default and USD/GBP/EUR/AED/INR are alternates for admin-configurable currency).
+      No hardcoded `$`/`USD` in any business logic or component.
+- [x] **Full-route render smoke test (live dev server, admin session).** All **5 storefront routes** (`/`, `/shop`,
+      `/deals`, `/featured`, `/cart`) return 200 and render the full layout to completion (footer present ⇒ no
+      mid-render crash); the "could not be found" substring is Next **dev-mode** not-found-boundary scaffolding, a
+      confirmed false positive. All **13 admin routes** (`/admin` + orders/products/categories/billboards/deals/
+      inventory/returns/users/payment-methods/delivery/settings/sizes) return 200 with **no redirect to `/login`**
+      under the admin session (server-side `requireAdmin` layer intact).
+- [x] **Clean production build re-validated after all edits** (the footer introduced a new server→client boundary,
+      which the prod compiler enforces more strictly than dev). Stopped the dev server first (dev + `next build`
+      sharing `.next` corrupts webpack chunks), then `rm -rf .next && npm run build` → **exit 0, 49/49 pages**,
+      every storefront/admin/API route registered; deleted routes still absent (`/admin/dashboard`, `/api/graph`,
+      `/sign-in`, `/sign-up`). Only pre-existing benign warnings (webpack cache string-size hint, outdated
+      `caniuse-lite`, and the known `@clerk/nextjs`→react-dom Edge-Runtime `setImmediate`/`MessageChannel` warning
+      from the Clerk middleware — all in `node_modules`, none from our code). `npx tsc --noEmit` clean; `npm run
+      lint` clean ("No ESLint warnings or errors"); `npm test` → 45/45 green.
+
+### Remaining (Phase 5)
+- [ ] Tests (extended, optional): integration tests for critical business flows + e2e for the critical
+      customer/admin journeys. **Unit layer done** (pricing/currency/state-machine, 45 tests) — the highest-value,
+      lowest-risk coverage; integration/e2e would need a test DB + Playwright and is optional given the app is
+      already runtime-verified end-to-end across all phases.
+- [x] Minor UX (non-blocking): **both done in Chunk D** — the shop sidebar was widened
+      (`w-1/6` → `w-full sm:w-56 lg:w-64`) and the footer Account column is now session-aware
+      (`components/footer-account-links.tsx`), so logged-in users no longer see "Sign in / Create account".
+- [x] Optional perf: dashboard `monthlyRevenueSeries` no longer loads a year of order rows into Node to sum
+      them — rewritten as **12 concurrent, index-backed (`@@index([isPaid, createdAt])`) monthly `aggregate`s**
+      that sum `totalAmount` in the DB (bounded, no row materialisation; wall-clock ~one round-trip). Identical
+      semantics (same `REALISED_ORDER_WHERE` + UTC month windows); runtime-verified 200 with the 12-bucket
+      Jan–Dec shape and `monthlyTotal` consistent with the headline `revenue` aggregate.
+- [x] Deployment readiness: README production/deploy section (env matrix + `check:env` + Stripe webhook setup). **Done.**
+- **User-blocked (do not attempt):** MR-5 (real `whsec_` — `check:env` now flags it), MR-1 (legacy `Order`
+  backfill decision), auth flows against live SMTP (SMTP vars are present-but-empty → dev console fallback).
+
+---
+
 ## Important Architectural Decisions
 - **AD-1:** Keep Prisma + MongoDB (no Mongoose). MongoDB is the source of truth; Clerk = Google OAuth only.
 - **AD-2:** App sessions = JWT (jose) in httpOnly cookies; middleware validates for protected areas.
@@ -822,6 +973,7 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
   (400). Webhook code is correct & idempotent (`app/api/webhook/route.ts`); only the secret is wrong. USER
   ACTION: set a real `whsec_…` (Stripe Dashboard → Developers → Webhooks, or `stripe listen` for local).
   Manual payment methods work without this; only Stripe auto-confirmation is blocked until fixed.
+  **`npm run check:env` now detects this** (errors if `STRIPE_WEBHOOK_SECRET` doesn't start with `whsec_`).
 
 ## Testing Status
 - **Phase 1 (2026-08-23):** `npx tsc --noEmit` passes clean. `npm run build` succeeds — all routes compile,
@@ -905,6 +1057,39 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
   renders every section; create button context-aware (absent on `/admin`, "New Product" on `/admin/products`);
   **category 409 guard proven** on a referenced category (not deleted); **low-stock path proven with data**
   (temp stock 2 → lowStock:1 + card renders → restored to as-found 48). Navbar chrome live-200 under session.
+- **Phase 5 (2026-08-25):** hardening/validation. **Full API authorization audit clean** (56 files/81 handlers:
+  29 `requireAdmin`, 11 `requireUser` w/ service-layer ownership, 7 auth mutations + checkout rate-limited; the
+  ungated routes are all read-only public catalog/search/sanitized-payment-methods + signature-gated webhook).
+  **Order-summary discount/subtotal reconciliation fix** across `checkout-client.tsx` (uses quote
+  `originalSubtotal`) + `success-client.tsx`/`account/orders/[id]/page.tsx`/admin `order-detail.tsx`
+  (reconstruct `subtotal + discountAmount`) — display-only; live-verified ₨1,500 − ₨150 + ₨150 = ₨1,500.
+  **Clean `rm -rf .next && npm run build` succeeds** (exit 0, full route table; only benign Browserslist +
+  third-party Edge `setImmediate` warnings). `npx tsc --noEmit` clean; `npm run lint` clean. **New
+  `npm run check:env`** (`scripts/check-env.mjs`) validates prod env — against live `.env.local` it correctly
+  errors on MR-5 (`STRIPE_WEBHOOK_SECRET` ≠ `whsec_`) and warns on empty SMTP / missing app URL / missing
+  `ADMIN_EMAILS`, while confirming Cloudinary + Clerk are configured. **Unit test suite added** — `vitest@^4`
+  (dev-only; build graph untouched), `vitest.config.mts`, `npm test`; **3 files / 45 tests green** covering the
+  money/state-machine core (`pricing.ts` deal math + AD-8 precedence + variant stock/availability +
+  `summarizePricing`/`aggregateStock`/`buildDealBadges`; `currency.formatCurrency` incl. never-`$`/`USD`; order
+  `canTransition`/`nextTransitions` incl. no-self-loop/terminal invariants + `customerCanCancel`/`customerCanReturn`).
+  `npx tsc --noEmit` clean with tests in-graph. **README "Production Setup & Deployment" section added.**
+  **Not yet done in Phase 5 (optional):** integration/e2e tests (need a test DB + Playwright; app already
+  runtime-verified end-to-end).
+- **Phase 5 — Chunk D (2026-08-25):** storefront UX polish + image-performance pass + full-route smoke + clean
+  prod build. **Footer Account column made session-aware** (new client `components/footer-account-links.tsx` via
+  `useAuth()`; guest links on SSR → member links once `/api/auth/me` resolves — logged-in users no longer see
+  "Sign in / Create account"; `footer.tsx` stays a server component). **Shop sidebar width fixed**
+  (`w-1/6` → `w-full sm:w-56 lg:w-64 sm:shrink-0`). **Image pass:** added the missing `sizes` to the cart
+  thumbnail (`cart-item.tsx`) and above-the-fold `priority` to first-row product cards
+  (`product-card.tsx` `priority?` prop + `product-grid.tsx` `index < 3`) — DOM-verified `fetchpriority="high"` +
+  eager on row 1, `sizes` intact. **AD-5 currency-leak sweep clean** (no hardcoded `$`/`USD` in business
+  logic/components). **18-route render smoke** under the live admin session — 5 storefront (`/`, `/shop`,
+  `/deals`, `/featured`, `/cart`) + 13 admin routes all **200, no bad `/login` redirect** (the "could not be
+  found" substring is Next dev-mode not-found scaffolding, a confirmed false positive). **Clean
+  `rm -rf .next && npm run build` re-validated after the new footer server→client boundary → exit 0, 49/49
+  pages**, all routes registered, deleted routes absent; only pre-existing benign `node_modules` warnings.
+  `npx tsc --noEmit` clean; `npm run lint` clean; `npm test` → 45/45 green. Resolved the long-standing Phase 2
+  "setState during render" note (audited: `product-card` holds no state; `product-grid` uses `useEffect`).
 - **Not yet done:** Stripe checkout runtime validation (hosted session → webhook → PAYMENT_VERIFIED → stock
   commit) — needs a real `whsec_` (MR-5); auth flows against live SMTP (signup→OTP→verify, forgot/reset);
   legacy `Order` backfill (MR-1). Record results here per phase.
