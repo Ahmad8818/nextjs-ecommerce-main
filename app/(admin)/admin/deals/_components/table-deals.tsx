@@ -81,7 +81,7 @@ const TableDeals = () => {
       <AdminHeader
         title="Deals"
         count={isLoading ? undefined : deals.length}
-        description="Discounts applied server-side. Percentage / fixed reduce price; buy-x-get-y shows a badge."
+        description="Discounts are applied server-side. Percentage, fixed, and Buy X Get Y promotions are enforced at checkout."
         actions={
           <Link href="/admin/deals/new">
             <Button className="rounded-full font-bold gap-2">

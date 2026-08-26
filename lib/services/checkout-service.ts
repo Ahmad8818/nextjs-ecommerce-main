@@ -1,11 +1,12 @@
 import { db } from "@/lib/db";
 import { CURRENCY } from "@/lib/currency";
-import { getLiveDeals } from "@/lib/services/deal-service";
+import { dealsForProduct, getLiveDeals, splitDeals } from "@/lib/services/deal-service";
 import {
   normalizeProduct,
   type StoreProduct,
   type StoreVariant,
 } from "@/lib/services/product-service";
+import { bestPriceDeal, calculateBxgy } from "@/lib/services/pricing";
 import { resolveDeliveryCharge } from "@/lib/services/delivery-service";
 import type { CartLineInput } from "@/lib/validations/checkout";
 
@@ -40,6 +41,7 @@ export interface PricedLine {
   availableQuantity: number;
   inStock: boolean;
   issue: string | null;
+  appliedDealIds: string[];
 }
 
 export interface CartQuote {
@@ -94,12 +96,23 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
   const liveDeals = await getLiveDeals();
   const variantIndex = new Map<
     string,
-    { product: StoreProduct; variant: StoreVariant }
+    {
+      product: StoreProduct;
+      variant: StoreVariant;
+      deals: ReturnType<typeof dealsForProduct>;
+      productDiscountPercent: number;
+    }
   >();
   products.forEach((p) => {
     const normalized = normalizeProduct(p, liveDeals);
+    const deals = dealsForProduct(liveDeals, { id: p.id, categoryId: p.categoryId });
     normalized.variants.forEach((v) =>
-      variantIndex.set(v.id, { product: normalized, variant: v })
+      variantIndex.set(v.id, {
+        product: normalized,
+        variant: v,
+        deals,
+        productDiscountPercent: p.discount ?? 0,
+      })
     );
   });
 
@@ -131,11 +144,12 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
         availableQuantity: 0,
         inStock: false,
         issue: "No longer available",
+        appliedDealIds: [],
       });
       return;
     }
 
-    const { product, variant } = found;
+    const { product, variant, deals, productDiscountPercent } = found;
     const qty = item.quantity;
     let issue: string | null = null;
 
@@ -154,7 +168,21 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
       );
     }
 
-    const lineSubtotal = round2(variant.effectivePrice * qty);
+    const { priceDeals } = splitDeals(deals);
+    const winningPrice = bestPriceDeal(
+      variant.price,
+      priceDeals,
+      productDiscountPercent
+    );
+    const bxgy = calculateBxgy(
+      winningPrice.effectivePrice,
+      qty,
+      deals.filter((deal) => deal.type === "BUY_X_GET_Y")
+    );
+    const lineSubtotal = bxgy.dealId ? bxgy.subtotal : round2(winningPrice.effectivePrice * qty);
+    const appliedDealIds = [winningPrice.dealId, bxgy.dealId].filter(
+      (dealId): dealId is string => Boolean(dealId)
+    );
     const lineOriginalSubtotal = round2(variant.price * qty);
     subtotal += lineSubtotal;
     originalSubtotal += lineOriginalSubtotal;
@@ -171,13 +199,14 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
       sizeName: variant.sizeName,
       color: variant.color,
       unitOriginalPrice: variant.price,
-      unitPrice: variant.effectivePrice,
+      unitPrice: round2(lineSubtotal / qty),
       quantity: qty,
       lineSubtotal,
       lineOriginalSubtotal,
       availableQuantity: variant.availableQuantity,
       inStock: issue === null,
       issue,
+      appliedDealIds,
     });
   });
 

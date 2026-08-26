@@ -9,8 +9,8 @@ import { CURRENCY, formatCurrency } from "@/lib/currency";
  *
  * AD-8 (pricing precedence): base price = variant.price. If any price-reducing
  * Deal (PERCENTAGE/FIXED) applies, the best (lowest) result wins. If no deal
- * applies, fall back to the product-level discount%. BUY_X_GET_Y never changes
- * the unit price — it surfaces as a badge and is applied at cart time.
+ * applies, fall back to the product-level discount%. BUY_X_GET_Y is handled
+ * at cart time because its discount depends on quantity.
  */
 
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
@@ -108,6 +108,48 @@ export function computeEffectivePrice(
   }
 
   return { effectivePrice: base, onSale: false };
+}
+
+/** Calculate the best quantity-based BXGY saving for one cart line. */
+export function calculateBxgy(
+  base: number,
+  quantity: number,
+  deals: ApplicableDeal[]
+): { subtotal: number; freeQuantity: number; dealId: string | null } {
+  let best = { subtotal: round2(base * quantity), freeQuantity: 0, dealId: null as string | null };
+  deals.forEach((deal) => {
+    if (!deal.buyX || !deal.getY || deal.buyX < 1 || deal.getY < 1) return;
+    const bundleSize = deal.buyX + deal.getY;
+    const freeQuantity = Math.floor(quantity / bundleSize) * deal.getY;
+    const subtotal = round2(base * Math.max(0, quantity - freeQuantity));
+    if (subtotal < best.subtotal) {
+      best = { subtotal, freeQuantity, dealId: deal.id };
+    }
+  });
+  return best;
+}
+
+/** Return the best price deal and its resulting unit price. */
+export function bestPriceDeal(
+  base: number,
+  deals: ApplicableDeal[],
+  productDiscountPercent = 0
+): { effectivePrice: number; dealId: string | null } {
+  const priceDeals = deals.filter((deal) => deal.type !== "BUY_X_GET_Y");
+  let effectivePrice = priceDeals.length
+    ? base
+    : productDiscountPercent > 0
+      ? Math.max(0, round2(base * (1 - productDiscountPercent / 100)))
+      : base;
+  let dealId: string | null = null;
+  priceDeals.forEach((deal) => {
+    const candidate = applyDealToPrice(base, deal);
+    if (candidate < effectivePrice) {
+      effectivePrice = candidate;
+      dealId = deal.id;
+    }
+  });
+  return { effectivePrice, dealId };
 }
 
 function stockStatusFor(available: number, threshold: number): StockStatus {

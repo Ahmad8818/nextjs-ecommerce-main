@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   applyDealToPrice,
+  bestPriceDeal,
+  calculateBxgy,
   computeEffectivePrice,
   normalizeVariant,
   summarizePricing,
@@ -29,6 +31,26 @@ const rawVariant = (over: Partial<RawVariant> = {}): RawVariant => ({
   reservedQuantity: 0,
   active: true,
   ...over,
+});
+
+describe("quantity-based deals", () => {
+  it("charges only the paid units for a Buy 2 Get 1 deal", () => {
+    const result = calculateBxgy(1000, 6, [deal({ id: "bxgy", type: "BUY_X_GET_Y", buyX: 2, getY: 1 })]);
+    expect(result).toEqual({ subtotal: 4000, freeQuantity: 2, dealId: "bxgy" });
+  });
+
+  it("does not claim a BXGY deal before a complete bundle exists", () => {
+    const result = calculateBxgy(1000, 2, [deal({ id: "bxgy", type: "BUY_X_GET_Y", buyX: 2, getY: 1 })]);
+    expect(result).toEqual({ subtotal: 2000, freeQuantity: 0, dealId: null });
+  });
+
+  it("returns the winning price deal id", () => {
+    const result = bestPriceDeal(1000, [
+      deal({ id: "ten", type: "PERCENTAGE", value: 10 }),
+      deal({ id: "fixed", type: "FIXED", value: 200 }),
+    ]);
+    expect(result).toEqual({ effectivePrice: 800, dealId: "fixed" });
+  });
 });
 
 describe("applyDealToPrice", () => {

@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { priceCart, type PricedLine } from "@/lib/services/checkout-service";
+import { isDealLive } from "@/lib/services/deal-service";
 import { resolveDeliveryCharge } from "@/lib/services/delivery-service";
 import { CURRENCY } from "@/lib/currency";
 import type { AddressInput, CartLineInput } from "@/lib/validations/checkout";
@@ -209,6 +210,9 @@ export async function createOrder(args: CreateOrderArgs): Promise<CreatedOrder> 
   const reservationLines = cart.lines
     .filter((l) => l.realVariantId)
     .map((l) => ({ variantId: l.realVariantId as string, quantity: l.quantity }));
+  const appliedDealIds = Array.from(
+    new Set(cart.lines.flatMap((line) => line.appliedDealIds))
+  );
 
   const initialStatus: OrderStatus = "PENDING";
   const paymentStatus: PaymentStatus = "PENDING";
@@ -234,6 +238,28 @@ export async function createOrder(args: CreateOrderArgs): Promise<CreatedOrder> 
           where: { id: line.variantId },
           data: { reservedQuantity: { increment: line.quantity } },
         });
+      }
+
+      // Claim each promotion once per order. The conditional update makes a
+      // capped deal safe when several checkouts reach this transaction together.
+      for (const dealId of appliedDealIds) {
+        const deal = await tx.deal.findUnique({ where: { id: dealId } });
+        if (!deal || !isDealLive(deal, now)) {
+          throw new CheckoutError("A promotion is no longer available.", 409);
+        }
+        const claimed = await tx.deal.updateMany({
+          where: {
+            id: dealId,
+            active: true,
+            startAt: { lte: now },
+            endAt: { gt: now },
+            OR: [{ usageLimit: null }, { usageCount: { lt: deal.usageLimit ?? 0 } }],
+          },
+          data: { usageCount: { increment: 1 } },
+        });
+        if (claimed.count !== 1) {
+          throw new CheckoutError("A promotion has reached its usage limit.", 409);
+        }
       }
 
       // 3b. Create the order with an immutable snapshot.

@@ -923,10 +923,13 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
 - **AD-8 (Pricing precedence):** Server is authoritative for every displayed & charged price. Base = the
   selected `ProductVariant.price` (falls back to `Product.price` for the synthetic variant). The best
   *price-reducing* live `Deal` targeting the product/category/store wins (lowest resulting price); if no
-  deal applies, the legacy `Product.discount` % is the fallback reduction. **BXGY deals are badge-only** —
-  they never alter unit price in the catalog (applied at checkout in Phase 3). `lib/services/pricing.ts`
-  (`computeEffectivePrice`/`summarizePricing`/`buildDealBadges`) is the single implementation; the client
-  only renders what the server computed and sends identifiers + intent (never prices).
+      deal applies, the legacy `Product.discount` % is the fallback reduction. **BXGY deals are quantity-based** —
+      the catalog shows the badge, while checkout calculates free units per line (`floor(quantity / (buyX + getY)) * getY`)
+      and charges only paid units. The best price deal and best BXGY deal are applied together when both qualify.
+      Deal usage is claimed once per order inside the stock/order transaction; capped deals use a conditional atomic
+      update and failed claims roll back the order. `lib/services/pricing.ts` (`computeEffectivePrice`/
+      `bestPriceDeal`/`calculateBxgy`/`summarizePricing`/`buildDealBadges`) is the single implementation; the client
+      only renders what the server computed and sends identifiers + intent (never prices).
 - **AD-9 (Synthetic default variant):** Legacy products with no `ProductVariant` rows are normalized on
   read into a single synthetic variant (`id` = product id, price = `finalPrice ?? price`, stock =
   `LEGACY_STOCK_SENTINEL` = 999 so legacy items remain purchasable until inventory is set). `hasVariants`

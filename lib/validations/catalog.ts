@@ -173,7 +173,10 @@ export const dealCreateSchema = z
     startAt: z.coerce.date(),
     endAt: z.coerce.date(),
     active: z.boolean().default(true),
-    usageLimit: intNonNeg.optional().nullable(),
+    usageLimit: intNonNeg
+      .refine((value) => value > 0, "Usage limit must be greater than 0")
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.endAt <= data.startAt) {
@@ -187,6 +190,20 @@ export const dealCreateSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Percentage cannot exceed 90%",
+        path: ["value"],
+      });
+    }
+    if (data.type !== "BUY_X_GET_Y" && data.value <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Discount value must be greater than 0",
+        path: ["value"],
+      });
+    }
+    if (data.type === "BUY_X_GET_Y" && data.value !== 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Buy X Get Y deals must have a zero price value",
         path: ["value"],
       });
     }

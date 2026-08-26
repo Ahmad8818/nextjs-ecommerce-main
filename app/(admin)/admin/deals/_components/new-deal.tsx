@@ -14,7 +14,7 @@ type ProductLite = { id: string; title: string };
 const DEAL_TYPES: { value: DealType; label: string }[] = [
   { value: "PERCENTAGE", label: "Percentage off" },
   { value: "FIXED", label: "Fixed amount off" },
-  { value: "BUY_X_GET_Y", label: "Buy X get Y (badge only)" },
+  { value: "BUY_X_GET_Y", label: "Buy X get Y free" },
 ];
 
 const TARGET_TYPES: { value: DealTargetType; label: string }[] = [

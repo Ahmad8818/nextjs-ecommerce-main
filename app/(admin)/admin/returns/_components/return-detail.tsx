@@ -109,7 +109,12 @@ export default function ReturnDetail({ id }: { id: string }) {
             <ul className="divide-y divide-neutral-100">
               {order?.orderItems.map((item) => (
                 <li key={item.id} className="flex gap-4 px-6 py-4">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-neutral-50">{item.image ? <img src={item.image} alt={item.productName} className="h-full w-full object-cover" /> : null}</div>
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-neutral-50">
+                    {item.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image} alt={item.productName} className="h-full w-full object-cover" />
+                    ) : null}
+                  </div>
                   <div className="min-w-0 flex-1"><p className="font-bold text-neutral-900">{item.productName}</p><p className="mt-1 text-xs text-neutral-500">{[item.size, item.color].filter(Boolean).join(" / ") || "—"}{item.sku ? ` · SKU: ${item.sku}` : ""}</p><p className="mt-1 text-xs text-neutral-500">{item.unitPrice != null ? formatCurrency(item.unitPrice) : "—"} × {item.quantity ?? 1}</p></div>
                   <p className="font-extrabold text-neutral-900">{item.subtotal != null ? formatCurrency(item.subtotal) : "—"}</p>
                 </li>
