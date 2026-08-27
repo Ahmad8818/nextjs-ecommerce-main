@@ -16,8 +16,11 @@ const MIN_CHARS = 2;
  * Debounced search with a suggestions dropdown. Hits backend-indexed
  * /api/search after ~350ms of idle typing. Enter (or "See all results")
  * navigates to /shop?q=…
+ *
+ * `autoFocus` is used by the mobile search sheet so the field is ready to type
+ * the moment it expands.
  */
-const NavbarSearch = () => {
+const NavbarSearch = ({ autoFocus = false }: { autoFocus?: boolean }) => {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -74,8 +77,9 @@ const NavbarSearch = () => {
     <div ref={containerRef} className="relative w-full">
       <div className="relative flex items-center w-full">
         <Input
-          className="pl-10 pr-10 h-10 rounded-xl bg-neutral-100/80 border-transparent text-sm placeholder:text-neutral-500 focus-visible:bg-white focus-visible:border-neutral-300 max-md:bg-neutral-800 max-md:text-white max-md:placeholder:text-neutral-400"
+          className="pl-10 pr-10 h-10 rounded-xl bg-neutral-100/80 border-transparent text-sm placeholder:text-neutral-500 focus-visible:bg-white focus-visible:border-neutral-300"
           placeholder="Search products, categories..."
+          autoFocus={autoFocus}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);

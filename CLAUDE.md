@@ -880,6 +880,60 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
       from the Clerk middleware — all in `node_modules`, none from our code). `npx tsc --noEmit` clean; `npm run
       lint` clean ("No ESLint warnings or errors"); `npm test` → 45/45 green.
 
+### Completed (Chunk E — customer/admin mobile navigation separation; this session, 2026-08-28)
+- [x] **Bug fixed — non-admins saw the full Admin Workspace sidebar (all 13 admin tabs) on mobile.** Root cause: the
+      customer header `components/navbar.tsx` imported and rendered the **admin** drawer
+      `app/(admin)/_components/mobile-sidebar.tsx`, which hardcodes an "Admin Workspace" header and renders the admin
+      `NavItem` (13-tab list) with **no role gate** to every mobile visitor (the customer's own nav was passed in as
+      children *below* the admin tabs). **UI leak only, not privilege escalation** — the admin area stays gated
+      server-side in `app/(admin)/admin/layout.tsx` (`getCurrentUser()` + `isAdmin()` → redirect); a non-admin tapping
+      an admin tab is bounced. That server gate is **untouched**.
+- [x] **Structural fix — customer navigation fully decoupled from the admin app.** Rewrote `components/navbar.tsx` as
+      a **single responsive header** that no longer imports the admin `MobileSidebar`; shared controls (search, cart,
+      `AccountMenu`) mount **exactly once** (avoids double-mounting `GoogleSessionBridge` → double google-sync). The
+      desktop (`md+`) layout is unchanged: `MobileNav` hamburger is `md:hidden`, and the `Logo + NavItem` (left) /
+      centered `NavbarSearch` / `NavbarActions + AccountMenu` (right) row is pixel-identical to before.
+- [x] **Separated state (honoring the explicit "no one generic `isMenuOpen`" requirement).** New customer UI store
+      `hooks/use-customer-ui.tsx` with **distinct named booleans** + mutually-exclusive actions: `isMobileNavOpen`
+      (`openMobileNav()` also closes search / `closeMobileNav()`), `isSearchOpen` (`openSearch()` also closes nav /
+      `closeSearch()`), `closeAll()` (route-change). State-ownership map — each concern owned by exactly one mechanism:
+      mobile nav drawer → `use-customer-ui`; mobile search → `use-customer-ui`; cart → **not a drawer**, a
+      `router.push("/cart")` in `navbar-actions.tsx`; profile → `AccountMenu` local `open` (click-outside); **admin
+      sidebar → the separate admin-only `hooks/use-mobile-sidebar.tsx`** (left fully separate; added a clarifying
+      "admin sidebar only" doc comment).
+- [x] **New customer mobile components** (`md:hidden`, Radix `Sheet` → free Escape/outside-click/focus-trap/scroll-
+      lock): `components/mobile/mobile-nav.tsx` — `Sheet side="left"` drawer with sr-only `SheetTitle`, `Logo`, the 4
+      **customer** links (Home/Shop/Featured/Deals, active-state via `usePathname`), then a role-aware account block
+      from `useAuth()`/`useLogout()` (guest → Sign in/Create account; customer → My Account/My Orders/Logout; **admin
+      → a visually separated single "Admin Panel" link → `/admin`, NEVER the 13 tabs**); closes on `pathname` change.
+      `components/mobile/mobile-search.tsx` — `Sheet side="top"` wrapping `<NavbarSearch autoFocus />` + sr-only
+      `SheetTitle`. Consumer-ecommerce styling (light, spacious) — **not** the admin-workspace look.
+- [x] **Supporting edits:** `components/navbar-search.tsx` gained an optional `autoFocus?: boolean` prop (default
+      false; true only in the mobile search sheet) and had leftover dark-drawer `max-md:` classes stripped;
+      `components/nav-item.tsx` stripped its `max-md:` dark classes (it is desktop-only now) and keeps the role-gated
+      Admin link; `components/auth/account-menu.tsx` made **only the guest branch** responsive (a single compact
+      user-icon → `/login` at `<sm`, the existing Sign in/Sign up pair at `sm+`) to stop mobile crowding — the
+      authenticated avatar branch (incl. its `isAdmin` "Admin Dashboard" link) is unchanged;
+      `app/(admin)/_components/mobile-sidebar.tsx` got an sr-only `SheetTitle` ("Admin navigation") to clear the Radix
+      DialogTitle a11y warning (no behavioral change — still admin-only, still the sole consumer of
+      `use-mobile-sidebar`).
+- [x] **Runtime-verified end-to-end** (live dev server, preview browser). **Guest drawer** shows ONLY
+      Home/Shop/Featured/Deals + Sign in/Create account — no "Admin Workspace", no "Admin Panel", none of the 13 tabs;
+      background scroll locked while open. **Admin drawer** (logged in as `phase3.tester@example.com`) adds My
+      Account/My Orders/Logout + a single **"Admin Panel"** link — `controls: [Home,Shop,Featured,Deals,My Account,My
+      Orders,Logout,Admin Panel,Close]`, `hasAdminPanelLink:true`, `leaksAdminTabs:false`, `leaksAdminWorkspace:false`.
+      The **13 admin tabs render ONLY inside `/admin`'s own sidebar** (legitimate), which now has an accessible title
+      (`aria-labelledby` → "Admin navigation") and **no Radix a11y console warning**. **Search:** icon → top sheet
+      opens, input autofocuses, ≥2 chars shows category+product suggestions (PKR), Escape/outside-click close.
+      **Cart:** badge count correct; tap → `/cart` only (never a menu/admin UI). **Mutual exclusion:** opening search
+      closes the drawer and vice-versa. **Responsive sweep** 320/375/430px — no horizontal scroll, controls fit, no
+      overlap; **desktop ≥768 unchanged** (hamburger + mobile-search hidden; Logo + NavItem + centered search + cart +
+      account; no scroll).
+- [x] **Gates all green** (build in isolation — stopped the dev server first): `rm -rf .next && npm run build` →
+      **exit 0, 51/51 pages** (all storefront/admin/API routes registered); `npx tsc --noEmit` clean; `npm run lint`
+      clean except the pre-existing benign `<img>` LCP warning in `app/(routes)/checkout/_components/qr-payment-dialog.tsx`
+      (untouched this session; intentional Cloudinary QR image); `npm test` → **48/48 green**. No new dependencies.
+
 ### Remaining (Phase 5)
 - [ ] Tests (extended, optional): integration tests for critical business flows + e2e for the critical
       customer/admin journeys. **Unit layer done** (pricing/currency/state-machine, 45 tests) — the highest-value,
@@ -1099,6 +1153,23 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
   pages**, all routes registered, deleted routes absent; only pre-existing benign `node_modules` warnings.
   `npx tsc --noEmit` clean; `npm run lint` clean; `npm test` → 45/45 green. Resolved the long-standing Phase 2
   "setState during render" note (audited: `product-card` holds no state; `product-grid` uses `useEffect`).
+- **Phase 5 — Chunk E (2026-08-28):** customer/admin mobile navigation separation. **Fixed the mobile admin-tab
+  leak** — `components/navbar.tsx` no longer imports `app/(admin)/_components/mobile-sidebar.tsx` (which had rendered
+  the admin 13-tab `NavItem` ungated to every mobile visitor); rewrote it as a single responsive header (shared
+  search/cart/`AccountMenu` mount once → no double `GoogleSessionBridge`), desktop `md+` layout pixel-identical.
+  New **separated-state** store `hooks/use-customer-ui.tsx` (`isMobileNavOpen`/`isSearchOpen`, mutually exclusive,
+  `closeAll()`), new `components/mobile/{mobile-nav,mobile-search}.tsx` (Radix `Sheet`; drawer = 4 customer links +
+  role-aware account block with a single "Admin Panel" link for admins only; top search sheet wrapping
+  `NavbarSearch autoFocus`). Supporting: `navbar-search.tsx` `autoFocus?` prop + stripped dark `max-md:` classes;
+  `nav-item.tsx` desktop-only (stripped `max-md:`); `account-menu.tsx` responsive guest branch; admin
+  `mobile-sidebar.tsx` sr-only `SheetTitle` (clears Radix a11y warning; still admin-only, sole consumer of
+  `use-mobile-sidebar`). **Runtime-verified:** guest drawer = customer nav only (no Admin Workspace/13 tabs, scroll
+  locked); admin drawer adds a single "Admin Panel" link (`leaksAdminTabs:false`); 13 tabs render only inside
+  `/admin`'s own titled sidebar (no a11y warning); search autofocus + suggestions + Escape/outside-click; cart badge
+  → `/cart` only; search/drawer mutually exclusive; responsive 320/375/430 no h-scroll; desktop ≥768 unchanged. **UI
+  leak only — server `requireAdmin` gate on `/admin` untouched.** Gates (build in isolation): `rm -rf .next && npm
+  run build` → exit 0, 51/51 pages; `npx tsc --noEmit` clean; `npm run lint` clean (only the pre-existing benign
+  `<img>` LCP warning in `checkout/_components/qr-payment-dialog.tsx`); `npm test` → 48/48 green. No new deps.
 - **Not yet done:** Stripe checkout runtime validation (hosted session → webhook → PAYMENT_VERIFIED → stock
   commit) — needs a real `whsec_` (MR-5); auth flows against live SMTP (signup→OTP→verify, forgot/reset);
   legacy `Order` backfill (MR-1). Record results here per phase.

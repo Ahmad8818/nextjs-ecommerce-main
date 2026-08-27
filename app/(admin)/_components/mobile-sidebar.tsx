@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import NavItem from "./nav-item";
 
 import React from "react";
@@ -52,6 +52,7 @@ const MobileSidebar = ({ children }: { children?: React.ReactNode }) => {
           side="left"
           className="p-0 bg-white w-72 border-r border-neutral-200/80"
         >
+          <SheetTitle className="sr-only">Admin navigation</SheetTitle>
           <div className="p-4 border-b border-neutral-100 flex items-center gap-2">
             <span className="text-xs font-extrabold tracking-widest text-neutral-900 uppercase">
               Admin Workspace

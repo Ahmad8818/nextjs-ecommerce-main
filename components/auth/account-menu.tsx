@@ -54,7 +54,19 @@ export default function AccountMenu() {
     return (
       <>
         <GoogleSessionBridge />
-        <div className="flex items-center gap-2 ml-2">
+        {/* Mobile (<sm): a single compact icon so the header never crowds. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          asChild
+          className="sm:hidden text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
+        >
+          <Link href="/login" aria-label="Sign in">
+            <UserIcon className="h-5 w-5" />
+          </Link>
+        </Button>
+        {/* sm and up: the full sign in / sign up pair (unchanged). */}
+        <div className="hidden items-center gap-2 ml-2 sm:flex">
           <Button className="rounded-sm" variant="outline" asChild>
             <Link href="/login">Sign in</Link>
           </Button>
