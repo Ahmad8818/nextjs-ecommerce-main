@@ -13,7 +13,10 @@ import axios from "axios";
  * (never the full catalog — Performance Rules).
  */
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || "";
+// Browser requests must stay same-origin. A public API URL such as a local
+// development address can otherwise be bundled into the Vercel client and
+// trigger CORS errors. Keep the override only for server-side callers.
+const BASE = typeof window === "undefined" ? process.env.NEXT_PUBLIC_API_URL || "" : "";
 
 export type ProductQueryParams = {
   cursor?: string;
