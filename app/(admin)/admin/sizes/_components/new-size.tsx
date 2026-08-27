@@ -1,9 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import axios from "axios";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
 
 type initialState = {
   sizes: string[];
@@ -11,11 +12,13 @@ type initialState = {
   newSize: string;
 };
 
-const NewSize = () => {
+const NewSizeForm = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryCategoryId = searchParams.get("categoryId") || "";
 
   const [formData, setFormData] = useState<initialState>({
-    categoryId: "",
+    categoryId: queryCategoryId,
     sizes: [],
     newSize: "",
   });
@@ -25,6 +28,12 @@ const NewSize = () => {
   });
   const [availableCategories, setAvailableCategories] = useState([]);
 
+  useEffect(() => {
+    if (queryCategoryId) {
+      setFormData((prev) => ({ ...prev, categoryId: queryCategoryId }));
+    }
+  }, [queryCategoryId]);
+
   const addSize = () => {
     if (formData.newSize.trim() !== "") {
       setFormData((prevData) => ({
@@ -33,6 +42,13 @@ const NewSize = () => {
         newSize: "",
       }));
     }
+  };
+
+  const removeSize = (indexToRemove: number) => {
+    setFormData((prevData) => ({
+      ...prevData,
+      sizes: prevData.sizes.filter((_, index) => index !== indexToRemove),
+    }));
   };
 
   const submitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -129,7 +145,20 @@ const NewSize = () => {
           </div>
           <div className="flex items-center flex-wrap mt-3 gap-2">
             {formData.sizes.map((size, index) => (
-              <Button key={index}>{size}</Button>
+              <span
+                key={`${size}-${index}`}
+                className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700"
+              >
+                <span>{size}</span>
+                <button
+                  type="button"
+                  onClick={() => removeSize(index)}
+                  aria-label={`Remove ${size}`}
+                  className="rounded-sm p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                >
+                  <X size={14} />
+                </button>
+              </span>
             ))}
           </div>
           {errors.sizes && <p className="text-red-500">{errors.sizes}</p>}
@@ -142,4 +171,11 @@ const NewSize = () => {
   );
 };
 
+const NewSize = () => (
+  <Suspense fallback={<div className="text-sm text-neutral-500">Loading form...</div>}>
+    <NewSizeForm />
+  </Suspense>
+);
+
 export default NewSize;
+

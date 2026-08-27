@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { Loader2, ShieldAlert, RefreshCw, Search, Pencil, Check, X, Filter, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { normalizeNumericInput } from "@/lib/utils";
 
 type StockStatus = "ok" | "low" | "out";
 type Filter = "all" | "low" | "out";
@@ -253,7 +254,7 @@ const InventoryManager = () => {
                             type="number"
                             min={0}
                             value={editState.stockQuantity}
-                            onChange={(e) => setEditState({ ...editState, stockQuantity: e.target.value })}
+                            onChange={(e) => setEditState({ ...editState, stockQuantity: normalizeNumericInput(e.target.value) })}
                             className="mx-auto w-20 text-center h-8 text-sm rounded-xl"
                           />
                         ) : (
@@ -278,7 +279,7 @@ const InventoryManager = () => {
                             type="number"
                             min={0}
                             value={editState.lowStockThreshold}
-                            onChange={(e) => setEditState({ ...editState, lowStockThreshold: e.target.value })}
+                            onChange={(e) => setEditState({ ...editState, lowStockThreshold: normalizeNumericInput(e.target.value) })}
                             className="mx-auto w-20 text-center h-8 text-sm rounded-xl"
                           />
                         ) : (

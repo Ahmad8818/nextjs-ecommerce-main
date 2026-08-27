@@ -7,6 +7,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { X } from "lucide-react";
+import { normalizeNumericInput } from "@/lib/utils";
 import VariantEditor, {
   type CategorySize,
   type VariantRow,
@@ -63,6 +65,14 @@ const AddProduct = () => {
     const list = Array.from(selected);
     setForm((prev) => ({ ...prev, files: [...prev.files, ...list] }));
     setImagePreviews((prev) => [...prev, ...list.map((f) => URL.createObjectURL(f))]);
+  };
+
+  const removeImage = (indexToRemove: number) => {
+    setForm((prev) => ({
+      ...prev,
+      files: prev.files.filter((_, index) => index !== indexToRemove),
+    }));
+    setImagePreviews((prev) => prev.filter((_, index) => index !== indexToRemove));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -143,7 +153,7 @@ const AddProduct = () => {
           min={1}
           required
           placeholder="Enter base price"
-          onChange={(e) => setForm({ ...form, price: e.target.value })}
+          onChange={(e) => setForm({ ...form, price: normalizeNumericInput(e.target.value) })}
         />
         <p className="text-xs text-neutral-500">
           Used when the product has no variants. Variant prices below override this.
@@ -158,7 +168,7 @@ const AddProduct = () => {
           min={0}
           max={90}
           placeholder="e.g. 10"
-          onChange={(e) => setForm({ ...form, discount: e.target.value })}
+          onChange={(e) => setForm({ ...form, discount: normalizeNumericInput(e.target.value) })}
         />
 
         <label htmlFor="description">Description</label>
@@ -177,19 +187,19 @@ const AddProduct = () => {
           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           id="category"
           required
-          value={form.category}
+          value={form.categoryId}
           onChange={(e) => {
-            const selected = categories.find((c) => c.category === e.target.value);
+            const selected = categories.find((c) => c.id === e.target.value);
             setForm({
               ...form,
-              category: e.target.value,
-              categoryId: selected?.id || "",
+              category: selected?.category || "",
+              categoryId: e.target.value,
             });
           }}
         >
           <option value="">Select a category</option>
           {categories.map((c) => (
-            <option key={c.id} value={c.category}>
+            <option key={c.id} value={c.id}>
               {c.category}
             </option>
           ))}
@@ -245,14 +255,23 @@ const AddProduct = () => {
         {errors.files && <p className="text-red-500">{errors.files}</p>}
         <div className="flex flex-wrap gap-2">
           {imagePreviews.map((preview, index) => (
-            <Image
-              key={index}
-              src={preview}
-              alt={`Preview ${index}`}
-              width={100}
-              height={100}
-              className="rounded-sm object-cover"
-            />
+            <div key={`${preview}-${index}`} className="relative">
+              <Image
+                src={preview}
+                alt={`Preview ${index + 1}`}
+                width={100}
+                height={100}
+                className="rounded-sm object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => removeImage(index)}
+                aria-label={`Remove image ${index + 1}`}
+                className="absolute -right-2 -top-2 rounded-full bg-red-600 p-0.5 text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400"
+              >
+                <X size={14} />
+              </button>
+            </div>
           ))}
         </div>
 

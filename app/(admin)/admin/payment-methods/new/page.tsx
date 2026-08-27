@@ -7,6 +7,8 @@ const NewPaymentMethodPage = () => {
       <TitleHeader
         title="Add payment method"
         description="Add Stripe, JazzCash, Easypaisa or Bank Transfer"
+        backUrl="/admin/payment-methods"
+        backLabel="Back to Payment Methods"
       />
       <PaymentMethodForm />
     </div>

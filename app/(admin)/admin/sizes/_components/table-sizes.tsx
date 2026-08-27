@@ -3,7 +3,7 @@ import AdminHeader from "@/components/admin/ui/admin-header";
 import Link from "next/link";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, ShieldAlert, RefreshCw, Pencil, Trash2, Check, X, Plus } from "lucide-react";
+import { Loader2, ShieldAlert, RefreshCw, Pencil, Trash2, Check, X, Plus, ChevronDown } from "lucide-react";
 import formatDate, { sortByDate } from "@/app/utils/formateDate";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -16,15 +16,30 @@ type Size = {
   createdAt: string;
 };
 
+type Category = {
+  id: string;
+  category: string;
+};
+
 const TableSizes = () => {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+
+  const { data: categories } = useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => {
+      const { data } = await axios.get("/api/categories");
+      return data as Category[];
+    },
+  });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["sizes"],
+    queryKey: ["sizes", selectedCategoryId],
     queryFn: async () => {
-      const { data } = await axios.get("/api/sizes");
+      const url = selectedCategoryId ? `/api/sizes/${selectedCategoryId}` : "/api/sizes";
+      const { data } = await axios.get(url);
       return sortByDate(data) as Size[];
     },
   });
@@ -88,7 +103,7 @@ const TableSizes = () => {
         count={isLoading ? undefined : (data?.length ?? 0)}
         description="Manage sizes for your store. A size in use by a product or variant can't be deleted."
         actions={
-          <Link href="/admin/sizes/new">
+          <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>
             <Button className="rounded-full font-bold gap-2">
               <Plus size={16} />
               New Size
@@ -96,6 +111,30 @@ const TableSizes = () => {
           </Link>
         }
       />
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-white p-5 rounded-2xl border border-neutral-200/80 shadow-subtle max-w-xs">
+        <div className="w-full">
+          <label htmlFor="category-filter" className="block text-xs font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+            Filter by Category
+          </label>
+          <div className="relative inline-flex items-center w-full">
+            <select
+              id="category-filter"
+              value={selectedCategoryId}
+              onChange={(e) => setSelectedCategoryId(e.target.value)}
+              className="appearance-none w-full bg-white border border-neutral-200 rounded-xl px-4 py-2.5 pr-10 text-sm font-semibold text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-950 transition shadow-sm"
+            >
+              <option value="">All Categories</option>
+              {categories?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.category[0].toUpperCase() + c.category.slice(1)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3.5 pointer-events-none w-4 h-4 text-neutral-500" />
+          </div>
+        </div>
+      </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20 bg-white rounded-2xl border border-neutral-200/80 shadow-subtle">
@@ -113,7 +152,7 @@ const TableSizes = () => {
         <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-3">
           <p className="text-base font-bold text-neutral-900">No sizes yet</p>
           <p className="text-sm text-neutral-500">Add your first size to get started.</p>
-          <Link href="/admin/sizes/new">
+          <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>
             <Button className="rounded-full font-bold mt-1">Add Size</Button>
           </Link>
         </div>

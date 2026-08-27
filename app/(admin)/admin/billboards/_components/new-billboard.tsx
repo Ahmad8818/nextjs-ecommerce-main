@@ -5,6 +5,7 @@ import axios from "axios";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { normalizeNumericInput } from "@/lib/utils";
 import toast from "react-hot-toast";
 
 type Category = { id: string; category: string };
@@ -158,7 +159,7 @@ const NewBillboard = () => {
           min={0}
           value={form.sortOrder}
           placeholder="0"
-          onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          onChange={(e) => setForm({ ...form, sortOrder: normalizeNumericInput(e.target.value) })}
           className="w-32"
         />
         <p className="text-xs text-neutral-500">Lower numbers appear first.</p>

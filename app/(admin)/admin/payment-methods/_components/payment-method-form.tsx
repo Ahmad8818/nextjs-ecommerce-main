@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { normalizeNumericInput } from "@/lib/utils";
 import axios from "axios";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -208,7 +209,7 @@ const PaymentMethodForm = () => {
             type="number"
             min={0}
             value={form.sortOrder}
-            onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+            onChange={(e) => setForm({ ...form, sortOrder: normalizeNumericInput(e.target.value) })}
             className="w-40"
           />
         </div>

@@ -7,6 +7,8 @@ const EditPaymentMethodPage = () => {
       <TitleHeader
         title="Edit payment method"
         description="Update details, images, or availability"
+        backUrl="/admin/payment-methods"
+        backLabel="Back to Payment Methods"
       />
       <PaymentMethodForm />
     </div>

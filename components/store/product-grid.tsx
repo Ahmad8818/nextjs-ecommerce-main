@@ -34,12 +34,15 @@ const SkeletonCard = () => (
  * (Next 14) — otherwise the whole route deopts to client rendering.
  */
 export const ProductGridSkeleton = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-    {Array.from({ length: 8 }).map((_, i) => (
-      <SkeletonCard key={i} />
-    ))}
+  <div className="bg-neutral-50/60 p-4 sm:p-6 rounded-2xl border border-neutral-100">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <SkeletonCard key={i} />
+      ))}
+    </div>
   </div>
 );
+
 
 const ProductGrid: React.FC<ProductGridProps> = ({
   category,
@@ -101,10 +104,12 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <SkeletonCard key={i} />
-        ))}
+      <div className="bg-neutral-50/60 p-4 sm:p-6 rounded-2xl border border-neutral-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -144,11 +149,14 @@ const ProductGrid: React.FC<ProductGridProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {items.map((product, index) => (
-          <ProductCard key={product.id} data={product} priority={index < 4} />
-        ))}
+      <div className="bg-neutral-50/60 p-4 sm:p-6 rounded-2xl border border-neutral-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {items.map((product, index) => (
+            <ProductCard key={product.id} data={product} priority={index < 4} />
+          ))}
+        </div>
       </div>
+
 
       <div ref={sentinelRef} className="h-px w-full" aria-hidden />
 

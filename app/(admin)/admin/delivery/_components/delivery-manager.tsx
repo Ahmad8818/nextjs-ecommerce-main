@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import AdminHeader from "@/components/admin/ui/admin-header";
 import AdminBadge from "@/components/admin/ui/admin-badge";
 import { CURRENCY, formatCurrency } from "@/lib/currency";
+import { normalizeNumericInput } from "@/lib/utils";
 
 interface DeliveryRule {
   id: string;
@@ -179,7 +180,7 @@ const DeliveryManager = () => {
               step="1"
               value={form.charge}
               placeholder="250"
-              onChange={(e) => setForm({ ...form, charge: e.target.value })}
+              onChange={(e) => setForm({ ...form, charge: normalizeNumericInput(e.target.value) })}
               className="rounded-xl"
             />
           </div>

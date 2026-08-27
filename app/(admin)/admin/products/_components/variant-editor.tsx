@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CURRENCY } from "@/lib/currency";
+import { normalizeNumericInput } from "@/lib/utils";
 import { Trash2, Plus } from "lucide-react";
 
 /**
@@ -224,7 +225,7 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
                       type="number"
                       min={0}
                       value={r.price}
-                      onChange={(e) => update(r.key, { price: e.target.value })}
+                      onChange={(e) => update(r.key, { price: normalizeNumericInput(e.target.value) })}
                     />
                   </td>
                   <td className="p-1">
@@ -234,7 +235,7 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
                       min={0}
                       value={r.stockQuantity}
                       onChange={(e) =>
-                        update(r.key, { stockQuantity: e.target.value })
+                        update(r.key, { stockQuantity: normalizeNumericInput(e.target.value) })
                       }
                     />
                   </td>
@@ -245,7 +246,7 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
                       min={0}
                       value={r.lowStockThreshold}
                       onChange={(e) =>
-                        update(r.key, { lowStockThreshold: e.target.value })
+                        update(r.key, { lowStockThreshold: normalizeNumericInput(e.target.value) })
                       }
                     />
                   </td>

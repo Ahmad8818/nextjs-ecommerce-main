@@ -5,7 +5,9 @@ import { CURRENCY } from "@/lib/currency";
 import Image from "next/image";
 import axios from "axios";
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { normalizeNumericInput } from "@/lib/utils";
 import { type ProductEditData } from "./edit-product";
 import VariantEditor, {
   type CategorySize,
@@ -16,6 +18,7 @@ import VariantEditor, {
 } from "./variant-editor";
 
 type EditFormProps = {
+  productId: string;
   data: ProductEditData;
   onSubmit: (formData: FormData) => Promise<void>;
 };
@@ -27,7 +30,7 @@ interface ExistingImage {
   publicId: string; // "" for legacy images (cannot be individually removed)
 }
 
-const EditForm = ({ data, onSubmit }: EditFormProps) => {
+const EditForm = ({ productId, data, onSubmit }: EditFormProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categorySizes, setCategorySizes] = useState<CategorySize[]>([]);
@@ -47,12 +50,18 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
     rowsFromVariants(data.variants ?? [])
   );
 
-  // Existing images + new uploads, plus the publicIds the admin removed.
-  const existingImages: ExistingImage[] = (data.imageURLs ?? []).map((url, i) => ({
-    url,
-    publicId: data.imagePublicIds?.[i] ?? "",
-  }));
-  const [removedPublicIds, setRemovedPublicIds] = useState<string[]>([]);
+  // Track existing images in local state so we can remove them from the UI
+  // immediately after a successful server-side delete.
+  const [existingImages, setExistingImages] = useState<ExistingImage[]>(
+    (data.imageURLs ?? []).map((url, i) => ({
+      url,
+      publicId: data.imagePublicIds?.[i] ?? "",
+    }))
+  );
+
+  // Track which images are currently being deleted (to show spinner / disable button)
+  const [deletingUrls, setDeletingUrls] = useState<Set<string>>(new Set());
+
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -75,10 +84,6 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
       .catch(() => setCategorySizes([]));
   }, [form.categoryId]);
 
-  const remainingExisting = existingImages.filter(
-    (img) => !(img.publicId && removedPublicIds.includes(img.publicId))
-  );
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files;
     if (!selected) return;
@@ -87,9 +92,48 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
     setNewPreviews((prev) => [...prev, ...list.map((f) => URL.createObjectURL(f))]);
   };
 
-  const removeExisting = (publicId: string) => {
-    if (!publicId) return; // legacy image w/o publicId — cannot target it
-    setRemovedPublicIds((prev) => [...prev, publicId]);
+  const removeNewImage = (indexToRemove: number) => {
+    setNewFiles((prev) => prev.filter((_, index) => index !== indexToRemove));
+    setNewPreviews((prev) => prev.filter((_, index) => index !== indexToRemove));
+  };
+
+  /**
+   * Immediately deletes the image from Cloudinary AND the database via the
+   * dedicated API endpoint, then removes it from local UI state.
+   * This is the fix for the bug where images reappeared on page reload.
+   */
+  const removeExisting = async (image: ExistingImage) => {
+    // Guard: must keep at least 1 image total
+    if (existingImages.length + newFiles.length <= 1) {
+      setError("Cannot remove the last image. A product must have at least one image.");
+      return;
+    }
+
+    // Mark as deleting to show spinner and prevent double-click
+    setDeletingUrls((prev) => new Set(prev).add(image.url));
+    setError(null);
+
+    try {
+      await axios.delete(`/api/product/${productId}/image`, {
+        data: { publicId: image.publicId || undefined, url: image.url },
+      });
+
+      // Success — remove from local state so UI updates immediately
+      setExistingImages((prev) => prev.filter((img) => img.url !== image.url));
+      toast.success("Image deleted");
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.error
+          ? err.response.data.error
+          : "Failed to delete image";
+      toast.error(msg);
+    } finally {
+      setDeletingUrls((prev) => {
+        const next = new Set(prev);
+        next.delete(image.url);
+        return next;
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -102,7 +146,8 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
       return setError("Description must be at least 4 characters");
     if (!form.price || Number(form.price) <= 0)
       return setError("Enter a base price greater than 0");
-    if (remainingExisting.length + newFiles.length === 0)
+    // Images already removed in real-time — just check total remaining
+    if (existingImages.length + newFiles.length === 0)
       return setError("A product must keep at least one image");
 
     const variantError = validateVariants(variants);
@@ -118,7 +163,7 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
       category: form.category,
       categoryId: form.categoryId,
       variants: serializeVariants(variants),
-      removeImagePublicIds: removedPublicIds,
+      // No removeImagePublicIds/Urls needed — images were deleted immediately on X click
     };
 
     const formData = new FormData();
@@ -154,7 +199,7 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
         id="price"
         min={1}
         required
-        onChange={(e) => setForm({ ...form, price: e.target.value })}
+        onChange={(e) => setForm({ ...form, price: normalizeNumericInput(e.target.value) })}
       />
 
       <label htmlFor="discount">Discount % (optional)</label>
@@ -165,7 +210,7 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
         min={0}
         max={90}
         placeholder="e.g. 10"
-        onChange={(e) => setForm({ ...form, discount: e.target.value })}
+        onChange={(e) => setForm({ ...form, discount: normalizeNumericInput(e.target.value) })}
       />
 
       <label htmlFor="description">Description</label>
@@ -181,18 +226,19 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
       <select
         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         id="category"
-        value={form.category}
+        value={form.categoryId}
         onChange={(e) => {
-          const selected = categories.find((c) => c.category === e.target.value);
+          const selected = categories.find((c) => c.id === e.target.value);
           setForm({
             ...form,
-            category: e.target.value,
-            categoryId: selected?.id || form.categoryId,
+            category: selected?.category || "",
+            categoryId: e.target.value,
           });
         }}
       >
+        <option value="">Select a category</option>
         {categories.map((c) => (
-          <option key={c.id} value={c.category}>
+          <option key={c.id} value={c.id}>
             {c.category}
           </option>
         ))}
@@ -235,38 +281,58 @@ const EditForm = ({ data, onSubmit }: EditFormProps) => {
       </div>
 
       <label>Current Images</label>
+      {existingImages.length === 0 && newFiles.length === 0 && (
+        <p className="text-sm text-neutral-500">No images. Add at least one below.</p>
+      )}
       <div className="flex flex-wrap gap-2">
-        {remainingExisting.map((img) => (
-          <div key={img.url} className="relative">
-            <Image
-              src={img.url}
-              alt="Product image"
-              width={100}
-              height={100}
-              className="rounded-sm object-cover"
-              priority
-            />
-            {img.publicId ? (
+        {existingImages.map((img) => {
+          const isDeleting = deletingUrls.has(img.url);
+          return (
+            <div key={img.url} className="relative">
+              <Image
+                src={img.url}
+                alt="Product image"
+                width={100}
+                height={100}
+                className={`rounded-sm object-cover transition-opacity ${
+                  isDeleting ? "opacity-40" : ""
+                }`}
+                priority
+              />
               <button
                 type="button"
-                onClick={() => removeExisting(img.publicId)}
-                aria-label="Remove image"
-                className="absolute -right-2 -top-2 rounded-full bg-red-600 p-0.5 text-white"
+                onClick={() => removeExisting(img)}
+                disabled={isDeleting}
+                aria-label={isDeleting ? "Deleting image…" : "Remove image"}
+                className="absolute -right-2 -top-2 rounded-full bg-red-600 p-0.5 text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <X size={14} />
+                {isDeleting ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <X size={14} />
+                )}
               </button>
-            ) : null}
-          </div>
-        ))}
+            </div>
+          );
+        })}
         {newPreviews.map((preview, index) => (
-          <Image
-            key={`new-${index}`}
-            src={preview}
-            alt={`New image ${index}`}
-            width={100}
-            height={100}
-            className="rounded-sm object-cover ring-2 ring-green-500"
-          />
+          <div key={`new-${preview}-${index}`} className="relative">
+            <Image
+              src={preview}
+              alt={`New image ${index + 1}`}
+              width={100}
+              height={100}
+              className="rounded-sm object-cover ring-2 ring-green-500"
+            />
+            <button
+              type="button"
+              onClick={() => removeNewImage(index)}
+              aria-label={`Remove new image ${index + 1}`}
+              className="absolute -right-2 -top-2 rounded-full bg-red-600 p-0.5 text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400"
+            >
+              <X size={14} />
+            </button>
+          </div>
         ))}
       </div>
 

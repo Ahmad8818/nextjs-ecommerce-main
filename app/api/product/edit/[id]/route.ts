@@ -5,6 +5,7 @@ import {
   uploadImage,
   assertValidImage,
   deleteByPublicId,
+  deleteFromCloudinary,
 } from "@/lib/cloudinary";
 import { badRequest, fromZod, ok, serverError } from "@/lib/api-response";
 import { productUpdateSchema } from "@/lib/validations/catalog";
@@ -55,7 +56,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
     const parsed = productUpdateSchema.safeParse(json);
     if (!parsed.success) return fromZod(parsed.error);
-    const { removeImagePublicIds = [], ...update } = parsed.data;
+    const { removeImagePublicIds = [], removeImageUrls = [], ...update } = parsed.data;
 
     const current = await db.product.findUnique({
       where: { id },
@@ -65,11 +66,12 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
     // Keep existing images except those explicitly removed (matched by public_id).
     const removeSet = new Set(removeImagePublicIds);
+    const removeUrlSet = new Set(removeImageUrls);
     const keptURLs: string[] = [];
     const keptPublicIds: string[] = [];
     (current.imageURLs ?? []).forEach((url, i) => {
       const pid = current.imagePublicIds?.[i] ?? "";
-      if (pid && removeSet.has(pid)) return; // drop it
+      if ((pid && removeSet.has(pid)) || removeUrlSet.has(url)) return; // drop it
       keptURLs.push(url);
       keptPublicIds.push(pid);
     });
@@ -93,9 +95,10 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     const product = await updateProduct(id, update, keptURLs, keptPublicIds);
 
     // Best-effort cleanup of removed Cloudinary assets.
-    if (removeImagePublicIds.length) {
-      await Promise.allSettled(removeImagePublicIds.map((pid) => deleteByPublicId(pid)));
-    }
+    await Promise.allSettled([
+      ...removeImagePublicIds.map((pid) => deleteByPublicId(pid)),
+      ...removeImageUrls.map((url) => deleteFromCloudinary(url)),
+    ]);
 
     return ok({ product, msg: "Product updated" });
   } catch (error) {

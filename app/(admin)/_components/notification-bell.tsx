@@ -113,7 +113,7 @@ export default function NotificationBell() {
   } = useQuery({
     queryKey: listKey,
     queryFn: async () =>
-      (await axios.get<NotificationListResponse>("/api/notifications?limit=15")).data,
+      (await axios.get<NotificationListResponse>("/api/notifications?limit=15&unreadOnly=true")).data,
     enabled: open,
   });
 
@@ -125,8 +125,32 @@ export default function NotificationBell() {
   const markRead = useMutation({
     mutationFn: async (body: { id?: string; all?: boolean }) =>
       axios.post("/api/notifications/mark-read", body),
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: listKey });
+      await qc.cancelQueries({ queryKey: countKey });
+
+      const previousList = qc.getQueryData<NotificationListResponse>(listKey);
+      const previousCount = qc.getQueryData<{ count: number }>(countKey);
+
+      qc.setQueryData<NotificationListResponse | undefined>(listKey, (current) => {
+        if (!current) return current;
+        const items = body.all
+          ? []
+          : current.items.filter((notification) => notification.id !== body.id);
+        return { ...current, items, unreadCount: items.length };
+      });
+      qc.setQueryData<{ count: number } | undefined>(countKey, (current) =>
+        current ? { count: body.all ? 0 : Math.max(0, current.count - 1) } : current
+      );
+
+      return { previousList, previousCount };
+    },
     onSuccess: () => refresh(),
-    onError: (err) => toast.error(apiErrorMessage(err, "Could not update notifications")),
+    onError: (err, _body, context) => {
+      if (context?.previousList) qc.setQueryData(listKey, context.previousList);
+      if (context?.previousCount) qc.setQueryData(countKey, context.previousCount);
+      toast.error(apiErrorMessage(err, "Could not update notifications"));
+    },
   });
 
   const onItemClick = (n: AdminNotification) => {

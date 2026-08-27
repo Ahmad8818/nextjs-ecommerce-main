@@ -110,6 +110,8 @@ export const productUpdateSchema = z
     variants: z.array(variantInputSchema).optional(),
     // publicIds of existing images to remove during an edit.
     removeImagePublicIds: z.array(z.string().trim().min(1)).optional().default([]),
+    // Legacy images may have a Cloudinary URL but no stored publicId.
+    removeImageUrls: z.array(z.string().url()).optional().default([]),
   })
   .superRefine((data, ctx) => {
     if (!data.variants) return;

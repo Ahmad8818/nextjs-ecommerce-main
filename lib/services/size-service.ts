@@ -4,9 +4,8 @@ import { db } from "@/lib/db";
  * Size management (Phase 4, Chunk 4).
  *
  * Sizes are shared reference data (linked to categories, products and variants).
- * Deletion must be audit-safe: a size that is still referenced by a
- * ProductVariant / ProductSize / CategorySize cannot be hard-deleted, or those
- * rows would point at a missing size. The admin is told to detach it first.
+ * Category links are owned by the size and are removed with it. Product and
+ * variant references still block deletion because they represent catalog data.
  *
  * NOTE: size *mutations* live under /api/admin/sizes/[id] — the pre-existing
  * /api/sizes/[id] route is category-scoped (returns a category's sizes) and is
@@ -42,28 +41,28 @@ export async function renameSize(id: string, name: string) {
   return db.size.update({ where: { id }, data: { name } });
 }
 
-/**
- * Delete a size only when it is not referenced anywhere. Referenced sizes are
- * blocked with a 409 + a count of what still uses them (audit-safe delete).
- */
+/** Delete a size when it is not used by a product or variant. */
 export async function deleteSizeSafe(id: string) {
-  const size = await db.size.findUnique({ where: { id } });
-  if (!size) throw new SizeServiceError("Size not found", 404);
+  return db.$transaction(async (tx) => {
+    const size = await tx.size.findUnique({ where: { id } });
+    if (!size) throw new SizeServiceError("Size not found", 404);
 
-  const [variants, productSizes, categorySizes] = await Promise.all([
-    db.productVariant.count({ where: { sizeId: id } }),
-    db.productSize.count({ where: { sizeId: id } }),
-    db.categorySize.count({ where: { sizeId: id } }),
-  ]);
-  const inUse = variants + productSizes + categorySizes;
-  if (inUse > 0) {
-    throw new SizeServiceError(
-      `This size is used by ${inUse} item${inUse === 1 ? "" : "s"} (variants/products/categories). Remove those references before deleting it.`,
-      409,
-      { variants, productSizes, categorySizes }
-    );
-  }
+    const [variants, productSizes, categorySizes] = await Promise.all([
+      tx.productVariant.count({ where: { sizeId: id } }),
+      tx.productSize.count({ where: { sizeId: id } }),
+      tx.categorySize.count({ where: { sizeId: id } }),
+    ]);
+    const productReferences = variants + productSizes;
+    if (productReferences > 0) {
+      throw new SizeServiceError(
+        `This size is used by ${productReferences} product reference${productReferences === 1 ? "" : "s"}. Remove those references before deleting it.`,
+        409,
+        { variants, productSizes, categorySizes }
+      );
+    }
 
-  await db.size.delete({ where: { id } });
-  return { ok: true };
+    await tx.categorySize.deleteMany({ where: { sizeId: id } });
+    await tx.size.delete({ where: { id } });
+    return { ok: true, removedCategoryLinks: categorySizes };
+  });
 }

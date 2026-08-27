@@ -39,7 +39,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => 
       tabIndex={0}
       role="button"
       aria-label={`View details for ${data.title}`}
-      className="group cursor-pointer rounded-2xl border border-neutral-200/80 bg-white p-3.5 space-y-3.5 relative transition-all duration-300 hover:-translate-y-1 hover:shadow-card hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+      className="group cursor-pointer rounded-2xl border border-neutral-200/80 bg-white p-4 space-y-3 relative transition-all duration-300 hover:-translate-y-1 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
     >
       <div className="aspect-square rounded-xl bg-neutral-100 relative overflow-hidden">
         {data.image ? (
@@ -62,50 +62,50 @@ const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => 
 
         {/* Deal badge */}
         {dealBadge && (
-          <div className="absolute top-2.5 right-2.5 bg-red-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
+          <div className="absolute top-3 right-3 bg-red-600 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-sm z-10">
             {dealBadge.label}
           </div>
         )}
 
         {/* Stock overlay / badge */}
         {outOfStock && (
-          <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] grid place-items-center">
+          <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] grid place-items-center z-10">
             <span className="bg-neutral-900 text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow">
               Out of stock
             </span>
           </div>
         )}
         {!outOfStock && lowStock && (
-          <div className="absolute bottom-2.5 left-2.5 bg-amber-500 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm">
+          <div className="absolute bottom-2.5 left-2.5 bg-amber-500 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full shadow-sm z-10">
             Low stock
           </div>
         )}
       </div>
 
       <div className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
           {titleCase(data.category)}
         </p>
-        <h3 className="font-semibold text-base text-neutral-900 line-clamp-1 group-hover:text-black transition-colors">
+        <h3 className="font-bold text-base text-neutral-900 line-clamp-1 group-hover:text-black transition-colors">
           {data.title}
         </h3>
       </div>
 
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex items-center justify-between pt-0.5">
         {hasRange ? (
-          <div className="font-semibold text-neutral-900 text-sm sm:text-base">
+          <div className="font-bold text-neutral-900 text-base">
             {formatCurrency(data.priceRange.min)} –{" "}
             {formatCurrency(data.priceRange.max)}
           </div>
         ) : data.onSale ? (
-          <div className="font-semibold flex items-center gap-2 text-neutral-900 text-sm sm:text-base">
+          <div className="font-bold flex items-center gap-2 text-base">
             <span className="text-red-600 font-bold">{formatCurrency(data.effectivePrice)}</span>
-            <span className="text-neutral-400 line-through text-xs sm:text-sm font-normal">
+            <span className="text-neutral-400 line-through text-xs font-normal">
               {formatCurrency(data.price)}
             </span>
           </div>
         ) : (
-          <div className="font-semibold text-neutral-900 text-sm sm:text-base">
+          <div className="font-bold text-neutral-900 text-base">
             {formatCurrency(data.effectivePrice)}
           </div>
         )}
@@ -115,4 +115,5 @@ const ProductCard: React.FC<ProductCardProps> = ({ data, priority = false }) => 
 };
 
 export default ProductCard;
+
 

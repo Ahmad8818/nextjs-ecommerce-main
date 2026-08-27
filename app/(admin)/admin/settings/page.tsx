@@ -7,6 +7,8 @@ const SettingsPage = () => {
       <TitleHeader
         title="Store Settings"
         description="Store identity, currency, contact details and social links. Used across the storefront."
+        backUrl="/admin"
+        backLabel="Back to Dashboard"
       />
       <SettingsForm />
     </div>

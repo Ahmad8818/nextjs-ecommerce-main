@@ -89,7 +89,7 @@ const EditProduct = () => {
 
   return (
     <div className="flex justify-center max-md:justify-start">
-      <EditForm onSubmit={handleFormSubmit} data={data} />
+      <EditForm onSubmit={handleFormSubmit} data={data} productId={productId} />
     </div>
   );
 };

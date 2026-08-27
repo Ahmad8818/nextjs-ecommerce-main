@@ -8,6 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import type { DealType, DealTargetType, StoreCategory, ProductPage } from "@/types";
+import { normalizeNumericInput } from "@/lib/utils";
 
 type ProductLite = { id: string; title: string };
 
@@ -280,7 +281,7 @@ const NewDeal = () => {
               type="number"
               min={1}
               value={form.buyX}
-              onChange={(e) => setForm({ ...form, buyX: e.target.value })}
+              onChange={(e) => setForm({ ...form, buyX: normalizeNumericInput(e.target.value) })}
             />
           </div>
           <div className="flex flex-col gap-y-2">
@@ -292,7 +293,7 @@ const NewDeal = () => {
               type="number"
               min={1}
               value={form.getY}
-              onChange={(e) => setForm({ ...form, getY: e.target.value })}
+              onChange={(e) => setForm({ ...form, getY: normalizeNumericInput(e.target.value) })}
             />
           </div>
         </div>
@@ -307,7 +308,7 @@ const NewDeal = () => {
             min={0}
             max={isPercentage ? 90 : undefined}
             value={form.value}
-            onChange={(e) => setForm({ ...form, value: e.target.value })}
+            onChange={(e) => setForm({ ...form, value: normalizeNumericInput(e.target.value) })}
             className="w-40"
           />
         </div>
@@ -408,7 +409,7 @@ const NewDeal = () => {
           min={0}
           value={form.usageLimit}
           placeholder="Unlimited"
-          onChange={(e) => setForm({ ...form, usageLimit: e.target.value })}
+          onChange={(e) => setForm({ ...form, usageLimit: normalizeNumericInput(e.target.value) })}
           className="w-40"
         />
       </div>
