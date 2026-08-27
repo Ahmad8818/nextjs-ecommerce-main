@@ -67,7 +67,7 @@ export default function HomeProductSection() {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-400">Browse the collection</p>
           <h2 id="all-products-title" className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">
-            All Products
+            Just For You
           </h2>
         </div>
       </div>
