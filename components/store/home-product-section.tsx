@@ -112,6 +112,11 @@ export default function HomeProductSection() {
                 <Loader2 size={16} className="animate-spin" /> Loading more products...
               </div>
             )}
+            {!isFetchingNextPage && hasNextPage && (
+              <Button variant="outline" size="sm" onClick={() => fetchNextPage()}>
+                Load more products
+              </Button>
+            )}
             {!isFetchingNextPage && !hasNextPage && products.length > PAGE_SIZE && (
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">End of catalog</span>
             )}

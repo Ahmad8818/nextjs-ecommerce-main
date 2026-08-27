@@ -164,6 +164,34 @@ function activeFilter(): Prisma.ProductWhereInput {
   return { OR: [{ active: true }, { active: null }] };
 }
 
+type ProductCursor = {
+  sort: "latest-arrivals" | "price-low-to-high" | "price-high-to-low";
+  id: string;
+  price: number;
+};
+
+function encodeProductCursor(cursor: ProductCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+function decodeProductCursor(value: string | undefined): ProductCursor | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (
+      parsed &&
+      typeof parsed.id === "string" &&
+      typeof parsed.price === "number" &&
+      ["latest-arrivals", "price-low-to-high", "price-high-to-low"].includes(parsed.sort)
+    ) {
+      return parsed as ProductCursor;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /**
  * Resolve the product-id constraint for "deals only" browsing. Returns
  * undefined when a store-wide deal is live (no restriction), or a where clause
@@ -217,8 +245,6 @@ export async function listProducts(
     if (constraint) and.push(constraint);
   }
 
-  const where: Prisma.ProductWhereInput = and.length ? { AND: and } : {};
-
   const orderBy: Prisma.ProductOrderByWithRelationInput[] =
     sort === "price-low-to-high"
       ? [{ price: "asc" }, { id: "desc" }]
@@ -226,19 +252,48 @@ export async function listProducts(
         ? [{ price: "desc" }, { id: "desc" }]
         : [{ id: "desc" }];
 
+  const effectiveSort = sort ?? "latest-arrivals";
+  const decodedCursor = decodeProductCursor(cursor);
+  if (decodedCursor && decodedCursor.sort === effectiveSort) {
+    and.push(
+      effectiveSort === "price-low-to-high"
+        ? {
+            OR: [
+              { price: { gt: decodedCursor.price } },
+              { AND: [{ price: decodedCursor.price }, { id: { lt: decodedCursor.id } }] },
+            ],
+          }
+        : effectiveSort === "price-high-to-low"
+          ? {
+              OR: [
+                { price: { lt: decodedCursor.price } },
+                { AND: [{ price: decodedCursor.price }, { id: { lt: decodedCursor.id } }] },
+              ],
+            }
+          : { id: { lt: decodedCursor.id } }
+    );
+  } else if (cursor && !decodedCursor && effectiveSort === "latest-arrivals") {
+    // Accept cursors issued by older builds during rolling deployments.
+    and.push({ id: { lt: cursor } });
+  }
+
+  const where: Prisma.ProductWhereInput = and.length ? { AND: and } : {};
   const rows = await db.product.findMany({
     where,
     orderBy,
     include: { variants: true },
     take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
   const liveDeals = await getLiveDeals();
   const items = page.map((p) => normalizeProduct(p, liveDeals));
-  const nextCursor = hasMore ? page[page.length - 1]!.id : null;
+  const last = page[page.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? encodeProductCursor({ sort: effectiveSort, id: last.id, price: last.price })
+      : null;
 
   return { items, nextCursor, hasMore };
 }
