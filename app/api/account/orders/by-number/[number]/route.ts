@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/account/orders/by-number/[number] — look up one of the user's orders
  * by its human-readable ORD-YYYYMMDD-NNNN. Used by the order-confirmation page
- * (Stripe returns the order number in the success URL). Ownership-scoped.
+ * (the checkout returns the order number in the success URL). Ownership-scoped.
  */
 export async function GET(
   _req: Request,

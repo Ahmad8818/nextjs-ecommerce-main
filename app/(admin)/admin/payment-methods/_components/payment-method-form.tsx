@@ -11,7 +11,7 @@ import { PAYMENT_METHOD_TYPES } from "@/lib/validations/store";
 type PaymentType = (typeof PAYMENT_METHOD_TYPES)[number];
 
 const TYPE_OPTIONS: { value: PaymentType; label: string }[] = [
-  { value: "STRIPE", label: "Stripe (online card payment)" },
+  { value: "COD", label: "Cash on Delivery" },
   { value: "JAZZCASH", label: "JazzCash (manual)" },
   { value: "EASYPAISA", label: "Easypaisa (manual)" },
   { value: "BANK_TRANSFER", label: "Bank Transfer (manual)" },
@@ -73,7 +73,7 @@ const PaymentMethodForm = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(loadMethod, [id]);
 
-  const isStripe = form.type === "STRIPE";
+  const isCOD = form.type === "COD";
 
   const onLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -100,7 +100,7 @@ const PaymentMethodForm = () => {
     if (form.name.trim().length < 1) return setError("Name is required");
 
     // Manual methods should carry customer-facing account details.
-    if (!isStripe && !form.accountTitle.trim() && !form.accountNumber.trim()) {
+    if (!isCOD && !form.accountTitle.trim() && !form.accountNumber.trim()) {
       return setError(
         "Add an account title or number so customers know where to pay."
       );
@@ -111,20 +111,19 @@ const PaymentMethodForm = () => {
       type: form.type,
       enabled: form.enabled,
       sortOrder: Number(form.sortOrder) || 0,
-      // Stripe uses env keys — never persist manual account details for it.
-      accountTitle: isStripe ? null : form.accountTitle.trim() || null,
-      accountNumber: isStripe ? null : form.accountNumber.trim() || null,
+      accountTitle: isCOD ? null : form.accountTitle.trim() || null,
+      accountNumber: isCOD ? null : form.accountNumber.trim() || null,
       instructions: form.instructions.trim() || null,
     };
     if (id) {
       data.removeLogo = removeLogo;
-      data.removeQr = removeQr || isStripe;
+      data.removeQr = removeQr || isCOD;
     }
 
     const fd = new FormData();
     fd.append("data", JSON.stringify(data));
     if (logoFile) fd.append("logo", logoFile);
-    if (qrFile && !isStripe) fd.append("qr", qrFile);
+    if (qrFile && !isCOD) fd.append("qr", qrFile);
 
     setLoading(true);
     try {
@@ -215,11 +214,9 @@ const PaymentMethodForm = () => {
         </div>
       </div>
 
-      {isStripe ? (
+      {isCOD ? (
         <div className="rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-          Stripe payments are processed online using your server-side Stripe keys.
-          No account details or QR code are needed here — customers are redirected
-          to Stripe&apos;s hosted checkout.
+          Customers pay cash upon delivery. No account details or QR code are needed.
         </div>
       ) : (
         <>

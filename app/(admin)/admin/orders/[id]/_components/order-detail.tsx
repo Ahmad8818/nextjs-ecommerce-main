@@ -113,7 +113,9 @@ export default function OrderDetail({ id }: { id: string }) {
   }
 
   const status = order.orderStatus ?? "PENDING";
-  const isManual = order.paymentMethodType !== "STRIPE";
+  const isManual = ["JAZZCASH", "EASYPAISA", "BANK_TRANSFER"].includes(
+    order.paymentMethodType ?? ""
+  );
   const paymentStatus = order.payment?.status ?? order.paymentStatus ?? "PENDING";
   const canVerify =
     isManual && (paymentStatus === "PENDING" || paymentStatus === "SUBMITTED");

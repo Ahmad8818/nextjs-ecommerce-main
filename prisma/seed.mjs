@@ -4,19 +4,18 @@
 //   npm run seed
 //
 // Full admin CRUD for these arrives in Phase 4; this just makes checkout
-// exercisable end-to-end. Gateway credentials (paymentId/merchantId) are left
-// blank on purpose — fill them from the admin panel, never commit real ones.
+// exercisable end-to-end.
 import { PrismaClient } from "@prisma/client";
 
 const db = new PrismaClient();
 
 const PAYMENT_METHODS = [
   {
-    name: "Credit / Debit Card",
-    type: "STRIPE",
+    name: "Cash on Delivery",
+    type: "COD",
     enabled: true,
     sortOrder: 1,
-    instructions: "Pay securely by card. You'll be redirected to complete payment.",
+    instructions: "Pay cash upon delivery. No upfront payment required.",
   },
   {
     name: "Bank Transfer",

@@ -53,7 +53,7 @@ enum PaymentStatus {
 }
 
 enum PaymentMethodType {
-  STRIPE
+  COD
   JAZZCASH
   EASYPAISA
   BANK_TRANSFER

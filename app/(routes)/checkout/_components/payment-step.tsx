@@ -3,18 +3,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { Check, CreditCard, Loader2, Wallet, ShieldCheck, QrCode } from "lucide-react";
+import { Check, Loader2, Wallet, ShieldCheck, QrCode } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import QrPaymentDialog from "./qr-payment-dialog";
 
 /**
  * Payment step of checkout. Lists only ENABLED, admin-managed methods
  * (from /api/payment-methods — gateway secrets already stripped server-side).
- * Stripe is a hosted redirect; manual methods (Bank/JazzCash/Easypaisa) show
- * account details and collect payer name + phone (required) up front.
+ * COD is confirmed immediately; transfer methods show account details and
+ * collect payer name + phone (required) up front.
  */
 
-type MethodType = "STRIPE" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
+type MethodType = "COD" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
 
 interface PublicPaymentMethod {
   id: string;
@@ -73,7 +73,7 @@ export default function PaymentStep({
   }, [isLoading, methods]);
 
   const selected = methods.find((m) => m.id === methodId) || null;
-  const isManual = selected ? selected.type !== "STRIPE" : false;
+  const isManual = selected ? selected.type !== "COD" : false;
 
   useEffect(() => {
     const complete = selected
@@ -146,11 +146,7 @@ export default function PaymentStep({
                   >
                     {active && <Check className="h-3 w-3 text-white" />}
                   </span>
-                  {m.type === "STRIPE" ? (
-                    <CreditCard className="h-4 w-4 text-neutral-700" />
-                  ) : (
-                    <Wallet className="h-4 w-4 text-neutral-700" />
-                  )}
+                  <Wallet className="h-4 w-4 text-neutral-700" />
                   <span className="text-sm flex-1">{m.name}</span>
                   {hasQr && (
                     <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200/60">
@@ -238,7 +234,7 @@ export default function PaymentStep({
 
                     {!isManual && (
                       <p className="text-xs text-neutral-500">
-                        You will be redirected to Stripe hosted checkout to safely complete payment.
+                        Pay cash upon delivery. No upfront payment required.
                       </p>
                     )}
                   </div>

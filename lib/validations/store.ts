@@ -43,7 +43,7 @@ export type StoreSettingsInput = z.infer<typeof storeSettingsUpdateSchema>;
 
 // ── Payment methods ─────────────────────────────────────────────────────────
 export const PAYMENT_METHOD_TYPES = [
-  "STRIPE",
+  "COD",
   "JAZZCASH",
   "EASYPAISA",
   "BANK_TRANSFER",

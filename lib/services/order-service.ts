@@ -22,7 +22,8 @@ import type { AddressInput, CartLineInput } from "@/lib/validations/checkout";
  *  - Human-readable unique order number: ORD-YYYYMMDD-NNNN (collision-retry).
  *  - Status state machine (no arbitrary transitions) + timeline history.
  *  - Idempotent creation via idempotencyKey (double-submit / retry safe).
- *  - Stock is reserved atomically in the same transaction as order creation.
+ *  - Stock is reserved atomically in the same transaction as order creation
+ *    and committed when COD orders are confirmed.
  */
 
 const round2 = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
@@ -407,8 +408,8 @@ export interface TransitionArgs {
 }
 
 /**
- * Apply a validated status transition + append a timeline entry, running any
- * stock side-effect (commit on payment-verified, release on cancel) atomically.
+ * Apply a validated status transition + append a timeline entry, running stock
+ * side-effects atomically.
  */
 export async function transitionOrder(orderId: string, args: TransitionArgs) {
   const order = await db.order.findUnique({ where: { id: orderId } });
@@ -428,13 +429,11 @@ export async function transitionOrder(orderId: string, args: TransitionArgs) {
 
   return db.$transaction(async (tx) => {
     // Stock side-effects on entering terminal/settled states.
-    const commitStates: OrderStatus[] = ["PAYMENT_VERIFIED", "CONFIRMED"];
     const releaseStates: OrderStatus[] = ["CANCELLED", "PAYMENT_FAILED"];
 
-    if (commitStates.includes(args.status) && !order.isPaid) {
-      // Commit only once (guard via isPaid flag flipping below for paid flows).
-    }
-    if (args.status === "PAYMENT_VERIFIED") {
+    const preCommitStates: OrderStatus[] = ["PENDING", "PAYMENT_PENDING", "PAYMENT_FAILED"];
+    const commitStates: OrderStatus[] = ["PAYMENT_VERIFIED", "CONFIRMED"];
+    if (preCommitStates.includes(from) && commitStates.includes(args.status)) {
       await commitOrderStock(tx, orderId);
     }
     if (releaseStates.includes(args.status)) {

@@ -14,10 +14,8 @@ import { getAddress, createAddress } from "@/lib/services/address-service";
 import {
   getEnabledPaymentMethod,
   isManualMethod,
-  createStripeCheckoutSession,
 } from "@/lib/services/payment-service";
-import { createOrder, CheckoutError } from "@/lib/services/order-service";
-import { priceCart } from "@/lib/services/checkout-service";
+import { createOrder, transitionOrder, CheckoutError } from "@/lib/services/order-service";
 import { createNotification } from "@/lib/services/notification-service";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +23,12 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/checkout — place an order (server-authoritative).
  *
- * Replaces the old client-priced/USD/no-user Stripe jump (audit flag). Now:
+ * Uses server-authoritative pricing and authenticated order creation. Now:
  *  - auth required; rate-limited; idempotent (idempotencyKey).
  *  - the client sends ONLY variantId+quantity, an address (saved or one-time),
  *    and the chosen payment method. All money is computed on the server.
- *  - stock is reserved atomically; Stripe uses hosted Checkout (server totals),
- *    manual methods create a PENDING order awaiting proof + admin verification.
+ *  - stock is reserved atomically; COD orders are confirmed immediately,
+ *    while transfer methods create a PENDING order awaiting proof + verification.
  */
 export async function POST(req: Request) {
   const auth = await requireUser();
@@ -115,36 +113,20 @@ export async function POST(req: Request) {
       });
     }
 
-    // 6a. Stripe → hosted Checkout with server totals; redirect the client.
-    if (method.type === "STRIPE") {
-      const cart = await priceCart(data.items);
-      const redirectUrl = await createStripeCheckoutSession({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        customerEmail: auth.email,
-        lines: cart.lines
-          .filter((l) => l.inStock)
-          .map((l) => ({
-            name: `${l.title}${l.sku ? ` (${l.sku})` : ""}`,
-            unitPrice: l.unitPrice,
-            quantity: l.quantity,
-          })),
-        deliveryCharge: order.totalAmount - cart.subtotal,
-      });
-      return ok({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        method: method.type,
-        manual: false,
-        redirectUrl,
+    // COD is accepted immediately; stock is committed by the state transition.
+    if (method.type === "COD" && !order.reused) {
+      await transitionOrder(order.id, {
+        status: "CONFIRMED",
+        message: "Cash on Delivery order confirmed",
+        changedBy: auth.id,
       });
     }
 
-    // 6b. Manual → order is PENDING; client proceeds to proof/instructions.
-    if (!order.reused) {
+    // Transfer methods remain PENDING; client may submit proof after placement.
+    if (method.type !== "COD" && !order.reused) {
       await createNotification({
         type: "PAYMENT_PENDING",
-        title: "Manual payment pending",
+        title: "Payment pending",
         message: `Order ${order.orderNumber} awaits payment verification`,
         link: `/admin/orders`,
         entityId: order.id,
@@ -154,7 +136,7 @@ export async function POST(req: Request) {
       orderId: order.id,
       orderNumber: order.orderNumber,
       method: method.type,
-      manual: true,
+      manual: method.type !== "COD",
       redirectUrl: null,
     });
   } catch (error) {

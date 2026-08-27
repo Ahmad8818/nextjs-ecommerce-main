@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * POST /api/admin/orders/[id]/payment — verify or reject a MANUAL payment.
  * Body: { action: "verify" | "reject", reason? }. Verify commits reserved
  * stock (PAYMENT_VERIFIED); reject moves the order to PAYMENT_FAILED and
- * releases stock. Stripe orders are handled by the webhook, never here.
+ * releases stock. COD orders are confirmed at checkout, never here.
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const gate = await requireAdmin();

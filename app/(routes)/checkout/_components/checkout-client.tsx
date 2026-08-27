@@ -62,7 +62,7 @@ export default function CheckoutClient() {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  // Returning from an abandoned Stripe session (cancel_url=/checkout?canceled=1).
+  // Returning from an abandoned checkout attempt.
   useEffect(() => {
     if (searchParams.get("canceled")) {
       toast.error("Payment canceled — your cart is still here.");
@@ -126,12 +126,7 @@ export default function CheckoutClient() {
       return res.data;
     },
     onSuccess: (data) => {
-      if (!data.manual && data.redirectUrl) {
-        // Stripe → hand off to hosted Checkout (cart cleared on return).
-        window.location.href = data.redirectUrl;
-        return;
-      }
-      // Manual → order placed (PENDING); go to confirmation + proof upload.
+      // COD and transfer orders go to the local confirmation page.
       router.push(`/checkout/success?order=${encodeURIComponent(data.orderNumber)}`);
     },
     onError: (err) => {
@@ -272,8 +267,6 @@ export default function CheckoutClient() {
                   <span className="flex items-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" /> Placing Order…
                   </span>
-                ) : payment?.type === "STRIPE" ? (
-                  "Pay Now with Stripe"
                 ) : (
                   "Place Order"
                 )}

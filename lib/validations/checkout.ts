@@ -80,7 +80,7 @@ export const checkoutCreateSchema = z
     // Idempotency: client generates a UUID per checkout attempt (double-submit guard).
     idempotencyKey: z.string().trim().min(8, "Missing idempotency key").max(100),
     // Manual methods (JazzCash/Easypaisa/Bank) require payer identity up front.
-    // Ignored for Stripe. Receipt image is uploaded separately (optional).
+    // Used only for transfer methods. Receipt image is uploaded separately (optional).
     payerName: z.string().trim().max(120).optional(),
     payerPhone: z.string().trim().max(20).optional(),
     reference: z.string().trim().max(120).optional(),

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 interface AdminPaymentMethod {
   id: string;
   name: string;
-  type: "STRIPE" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
+  type: "COD" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
   logoUrl: string | null;
   qrUrl: string | null;
   accountTitle: string | null;
@@ -22,7 +22,7 @@ interface AdminPaymentMethod {
 }
 
 const TYPE_LABEL: Record<AdminPaymentMethod["type"], string> = {
-  STRIPE: "Stripe (online)",
+  COD: "Cash on Delivery",
   JAZZCASH: "JazzCash",
   EASYPAISA: "Easypaisa",
   BANK_TRANSFER: "Bank Transfer",
@@ -123,7 +123,7 @@ const PaymentMethodsManager = () => {
         <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-3">
           <CreditCard size={40} className="text-neutral-300" />
           <p className="text-base font-bold text-neutral-900">No payment methods yet</p>
-          <p className="text-sm text-neutral-500">Add Stripe, JazzCash, Easypaisa or Bank Transfer.</p>
+          <p className="text-sm text-neutral-500">Add Cash on Delivery, JazzCash, Easypaisa or Bank Transfer.</p>
           <Link href="/admin/payment-methods/new">
             <Button className="rounded-full font-bold mt-1">Add Method</Button>
           </Link>
@@ -168,8 +168,8 @@ const PaymentMethodsManager = () => {
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      {m.type === "STRIPE" ? (
-                        <span className="text-xs text-neutral-400 italic">Handled by Stripe</span>
+                      {m.type === "COD" ? (
+                        <span className="text-xs text-neutral-400 italic">Pay cash on delivery</span>
                       ) : m.accountTitle || m.accountNumber ? (
                         <div className="text-xs text-neutral-600 space-y-0.5">
                           {m.accountTitle && <div className="font-semibold">{m.accountTitle}</div>}

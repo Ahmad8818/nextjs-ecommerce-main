@@ -900,6 +900,12 @@ admin entity (Notification, PaymentMethod, DeliveryCharge, StoreSettings, Return
 ---
 
 ## Important Architectural Decisions
+- **AD-13 (COD payment model):** Stripe has been removed from the application. The supported payment
+      types are `COD`, `JAZZCASH`, `EASYPAISA`, and `BANK_TRANSFER`. COD orders transition from `PENDING`
+      to `CONFIRMED` immediately after server-side pricing and stock reservation; that transition commits
+      stock, while transfer methods remain pending until manual proof verification. Legacy `STRIPE` values
+      were converted to `COD` with `scripts/migrate-stripe-to-cod.mjs`; optional legacy Stripe ID fields
+      remain in the schema solely so old documents remain readable.
 - **AD-1:** Keep Prisma + MongoDB (no Mongoose). MongoDB is the source of truth; Clerk = Google OAuth only.
 - **AD-2:** App sessions = JWT (jose) in httpOnly cookies; middleware validates for protected areas.
   Passwords = bcryptjs (Windows-safe). This replaces Clerk as the app's authz layer.

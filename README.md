@@ -1,4 +1,4 @@
-Full Stack E-Commerce platform with admin panel and online store within a single project. Stripe is employed for secure and reliable payment transactions, while modern technologies such as Next.js, React, TypeScript, MongoDB, Cloudinary, ShadCN, and Tailwind CSS for user experience, and administrative experience.
+Full Stack E-Commerce platform with admin panel and online store within a single project. It supports Cash on Delivery and manual payment methods including JazzCash, Easypaisa, and Bank Transfer, using Next.js, React, TypeScript, MongoDB, Cloudinary, ShadCN, and Tailwind CSS.
 
 ## Features
 
@@ -70,7 +70,7 @@ Full Stack E-Commerce platform with admin panel and online store within a single
 - React 18 + TypeScript
 - Prisma + MongoDB
 - Cloudinary (all media)
-- Stripe + manual payments (JazzCash / Easypaisa / Bank Transfer)
+- Cash on Delivery + manual payments (JazzCash / Easypaisa / Bank Transfer)
 - Clerk (Google OAuth only) + custom JWT sessions (jose) & bcrypt passwords
 - React Query (server state) + Zustand (cart/UI)
 - Zod (validation), Nodemailer (OTP / password reset)
@@ -142,7 +142,7 @@ This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-opti
 - Node.js 18+
 - A MongoDB database (Atlas recommended)
 - A Cloudinary account (all media — products, billboards, categories, payment proofs)
-- *(Optional)* Stripe account (card payments), Clerk app (Google sign-in), SMTP provider (OTP / reset emails)
+- *(Optional)* Clerk app (Google sign-in), SMTP provider (OTP / reset emails)
 
 ### 2. Environment variables (`.env.local`)
 
@@ -152,13 +152,11 @@ This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-opti
 | `AUTH_SECRET` | ✅ always | Session-JWT signing secret, **≥ 16 chars**. |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | ✅ for media | Server-only; never exposed to the client. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` | for Google login | Clerk is used **only** as a Google OAuth provider. |
-| `STRIPE_API_KEY` | for Stripe | Secret key (`sk_…`). |
-| `STRIPE_WEBHOOK_SECRET` | for Stripe | **Must start with `whsec_`** — the webhook is the authoritative payment confirmation. |
-| `NEXT_PUBLIC_APP_URL` (or `APP_URL`) | for Stripe | Public base URL for Stripe success/cancel redirects (falls back to `http://localhost:3000`). |
+| `NEXT_PUBLIC_APP_URL` (or `APP_URL`) | recommended | Public base URL used by canonical links and the sitemap. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | for email | If unset, OTP/reset codes are logged to the server console (dev only). |
 | `ADMIN_EMAILS` | recommended | Comma-separated allowlist; matching emails are promoted to `ADMIN` on signup. |
 
-Manual payment methods (JazzCash / Easypaisa / Bank Transfer) work **without** Stripe.
+COD orders are confirmed at checkout. Manual payment methods (JazzCash / Easypaisa / Bank Transfer) remain pending until the customer submits proof and an admin verifies it.
 
 ### 3. Install, migrate, seed
 
@@ -175,7 +173,7 @@ npm run seed                 # seed default payment methods + delivery charges (
 npm run check:env
 ```
 
-Fails (exit 1) on missing core vars or a mis-typed `STRIPE_WEBHOOK_SECRET`; warns on partial config. Wire it into CI ahead of `npm run build`.
+Fails (exit 1) on missing core vars and warns on partial configuration. Wire it into CI ahead of `npm run build`.
 
 ### 5. Build & run
 
@@ -184,11 +182,7 @@ npm run build
 npm run start
 ```
 
-### 6. Stripe webhook
-
-Point a Stripe webhook at `POST /api/webhook` for `checkout.session.completed` and `checkout.session.expired`, and set `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret (`whsec_…`). Locally: `stripe listen --forward-to localhost:3000/api/webhook`. The success URL is never trusted — the webhook is the sole confirmation.
-
-### 7. First admin
+### 6. First admin
 
 Add the admin's email to `ADMIN_EMAILS` before they sign up, or promote an existing user directly in the database (`role = "ADMIN"`).
 

@@ -6,7 +6,7 @@ export const metadata = { title: "Checkout" };
 
 /**
  * Checkout (Phase 3). Server prices the cart, resolves delivery, reserves stock
- * and drives Stripe (hosted) or manual payment — the client only gathers intent
+ * and drives COD or manual transfer payment — the client only gathers intent
  * (which address / method) and renders server-computed totals. Auth is enforced
  * both here (redirect) and server-side on every /api/checkout* call.
  */

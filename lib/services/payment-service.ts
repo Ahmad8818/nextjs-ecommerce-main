@@ -1,7 +1,5 @@
 import type { PaymentMethod, PaymentMethodType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { stripe } from "@/lib/stripe";
-import { CURRENCY } from "@/lib/currency";
 import { deleteByPublicId } from "@/lib/cloudinary";
 import { transitionOrder, CheckoutError } from "@/lib/services/order-service";
 import type {
@@ -14,11 +12,9 @@ import type {
  *
  *  - Methods are admin-managed DATA, never hardcoded in the client. Checkout
  *    lists only ENABLED methods (Phase 4 builds the management UI).
- *  - Manual methods (JazzCash/Easypaisa/Bank) expose only customer-facing
+ *  - COD and manual methods expose only customer-facing
  *    fields (account title/number, QR, instructions). Gateway credentials
  *    (merchantId/paymentId) stay server-side.
- *  - Stripe uses HOSTED Checkout with SERVER-CALCULATED totals; the webhook is
- *    the authoritative confirmation (never the success URL).
  */
 
 /** Client-safe payment method shape (secrets stripped). */
@@ -35,7 +31,7 @@ export interface PublicPaymentMethod {
 }
 
 export function isManualMethod(type: PaymentMethodType): boolean {
-  return type !== "STRIPE";
+  return type === "JAZZCASH" || type === "EASYPAISA" || type === "BANK_TRANSFER";
 }
 
 function toPublic(m: PaymentMethod): PublicPaymentMethod {
@@ -75,8 +71,7 @@ export interface ImageRef {
 
 /**
  * Admin-facing method shape. Includes `enabled` + timestamps for the management
- * table but STILL strips gateway credentials (`paymentId`/`merchantId`) — those
- * stay server-only (Security Rules). Stripe uses env keys, not these fields.
+ * table but STILL strips legacy gateway credentials (`paymentId`/`merchantId`).
  */
 export interface AdminPaymentMethod extends PublicPaymentMethod {
   enabled: boolean;
@@ -211,87 +206,6 @@ export async function reorderPaymentMethods(orderedIds: string[]): Promise<void>
   );
 }
 
-// ── Stripe hosted checkout ───────────────────────────────────────────────
-function appUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.APP_URL ||
-    "http://localhost:3000"
-  ).replace(/\/$/, "");
-}
-
-/** PKR is a 2-decimal Stripe currency → amounts are in paisa (×100). */
-function toStripeMinor(amount: number): number {
-  return Math.round(amount * 100);
-}
-
-export interface StripeSessionLine {
-  name: string;
-  unitPrice: number;
-  quantity: number;
-}
-
-/**
- * Create a Stripe Checkout Session for an already-created (pending) order using
- * SERVER totals. Stores the session id on the order. Returns the redirect URL.
- */
-export async function createStripeCheckoutSession(args: {
-  orderId: string;
-  orderNumber: string;
-  customerEmail: string;
-  lines: StripeSessionLine[];
-  deliveryCharge: number;
-}): Promise<string> {
-  const line_items: {
-    price_data: {
-      currency: string;
-      product_data: { name: string };
-      unit_amount: number;
-    };
-    quantity: number;
-  }[] = args.lines.map((l) => ({
-    price_data: {
-      currency: CURRENCY.code.toLowerCase(),
-      product_data: { name: l.name },
-      unit_amount: toStripeMinor(l.unitPrice),
-    },
-    quantity: l.quantity,
-  }));
-
-  if (args.deliveryCharge > 0) {
-    line_items.push({
-      price_data: {
-        currency: CURRENCY.code.toLowerCase(),
-        product_data: { name: "Delivery" },
-        unit_amount: toStripeMinor(args.deliveryCharge),
-      },
-      quantity: 1,
-    });
-  }
-
-  const base = appUrl();
-  const session = await stripe.checkout.sessions.create({
-    mode: "payment",
-    payment_method_types: ["card"],
-    line_items,
-    customer_email: args.customerEmail,
-    // The webhook is authoritative; success page only shows a friendly message.
-    success_url: `${base}/checkout/success?order=${encodeURIComponent(args.orderNumber)}`,
-    cancel_url: `${base}/checkout?canceled=1`,
-    metadata: { orderId: args.orderId, orderNumber: args.orderNumber },
-  });
-
-  await db.order.update({
-    where: { id: args.orderId },
-    data: { stripeSessionId: session.id },
-  });
-
-  if (!session.url) {
-    throw new CheckoutError("Could not start the payment session.", 502);
-  }
-  return session.url;
-}
-
 // ── Manual payment proof (customer) ───────────────────────────────────────
 export async function submitPaymentProof(args: {
   userId: string;
@@ -311,8 +225,8 @@ export async function submitPaymentProof(args: {
   if (!order.payment) {
     throw new CheckoutError("No payment is associated with this order.", 400);
   }
-  if (order.paymentMethodType === "STRIPE") {
-    throw new CheckoutError("This order is paid online, not manually.", 400);
+  if (!isManualMethod(order.paymentMethodType ?? "COD")) {
+    throw new CheckoutError("This order does not require a payment receipt.", 400);
   }
 
   await db.payment.update({
@@ -347,11 +261,8 @@ export async function verifyManualPayment(adminId: string, orderId: string) {
     include: { payment: true },
   });
   if (!order) throw new CheckoutError("Order not found", 404);
-  if (order.paymentMethodType === "STRIPE") {
-    throw new CheckoutError(
-      "Stripe orders are confirmed automatically via webhook, not here.",
-      400
-    );
+  if (!isManualMethod(order.paymentMethodType ?? "COD")) {
+    throw new CheckoutError("Cash on Delivery orders do not require payment verification.", 400);
   }
   if (!order.payment) {
     throw new CheckoutError("No payment is associated with this order.", 400);
@@ -383,8 +294,8 @@ export async function rejectManualPayment(
     include: { payment: true },
   });
   if (!order) throw new CheckoutError("Order not found", 404);
-  if (order.paymentMethodType === "STRIPE") {
-    throw new CheckoutError("Stripe payments cannot be rejected manually.", 400);
+  if (!isManualMethod(order.paymentMethodType ?? "COD")) {
+    throw new CheckoutError("Cash on Delivery payments cannot be rejected manually.", 400);
   }
   if (!order.payment) {
     throw new CheckoutError("No payment is associated with this order.", 400);

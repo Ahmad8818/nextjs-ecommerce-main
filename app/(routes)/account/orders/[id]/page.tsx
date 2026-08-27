@@ -88,7 +88,9 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
   }
 
   const status = order.orderStatus ?? "PENDING";
-  const isManual = order.paymentMethodType !== "STRIPE";
+  const isManual = ["JAZZCASH", "EASYPAISA", "BANK_TRANSFER"].includes(
+    order.paymentMethodType ?? ""
+  );
   const paymentStatus = order.payment?.status ?? order.paymentStatus;
   const needsProof = isManual && (paymentStatus === "PENDING" || !order.payment);
   const canCancel = status === "PENDING" || status === "PAYMENT_PENDING";

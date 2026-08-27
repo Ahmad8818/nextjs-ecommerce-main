@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 interface PublicPaymentMethod {
   id: string;
   name: string;
-  type: "STRIPE" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
+  type: "COD" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
   logoUrl: string | null;
   qrUrl: string | null;
   accountTitle: string | null;

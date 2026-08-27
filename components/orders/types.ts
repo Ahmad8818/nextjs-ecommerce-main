@@ -26,7 +26,7 @@ export type PaymentStatus =
   | "FAILED"
   | "REFUNDED";
 
-export type MethodType = "STRIPE" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
+export type MethodType = "COD" | "JAZZCASH" | "EASYPAISA" | "BANK_TRANSFER";
 
 export interface ClientOrderItem {
   id: string;
@@ -103,6 +103,7 @@ export interface ClientOrder {
 
 /** Human-readable label for a status enum value. */
 export function statusLabel(status: string): string {
+  if (status === "COD") return "Cash on Delivery";
   return status
     .toLowerCase()
     .split("_")

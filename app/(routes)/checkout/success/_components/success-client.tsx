@@ -72,7 +72,10 @@ export default function SuccessClient() {
     );
   }
 
-  const isManual = order.paymentMethodType !== "STRIPE";
+  const isManual = ["JAZZCASH", "EASYPAISA", "BANK_TRANSFER"].includes(
+    order.paymentMethodType ?? ""
+  );
+  const isCOD = order.paymentMethodType === "COD";
   const paymentStatus = order.payment?.status ?? order.paymentStatus;
   const needsProof = isManual && (paymentStatus === "PENDING" || !order.payment);
   const proofSubmitted = isManual && paymentStatus === "SUBMITTED";
@@ -121,7 +124,12 @@ export default function SuccessClient() {
           Your payment details were submitted and are awaiting verification.
         </div>
       )}
-      {!isManual && !paid && (
+      {isCOD && !paid && (
+        <div className="mt-8 rounded-md bg-blue-50 px-4 py-3 text-sm text-blue-700">
+          This is a Cash on Delivery order. You will pay cash when your order is delivered to your doorstep.
+        </div>
+      )}
+      {!isManual && !isCOD && !paid && (
         <div className="mt-8 rounded-md bg-blue-50 px-4 py-3 text-sm text-blue-700">
           We&apos;re confirming your payment. This page will reflect the status once your bank
           confirms — no action needed.

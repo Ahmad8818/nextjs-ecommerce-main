@@ -6,11 +6,11 @@
 //
 // Exit code 0 = OK (warnings allowed); 1 = one or more errors.
 //
-// Groups: CORE vars are always required. FEATURE groups (Cloudinary, Stripe,
+// Groups: CORE vars are always required. FEATURE groups (Cloudinary,
 // Clerk/Google, SMTP) follow "all-or-nothing" — a partially configured group is
 // an ERROR (definitely a mistake); a fully-absent group is a WARNING (the
 // feature is simply off). Format checks catch the classic footguns
-// (e.g. a publishable key where a webhook secret belongs — see MR-5).
+// (e.g. an incomplete email configuration).
 
 const env = process.env;
 const errors = [];
@@ -60,36 +60,6 @@ group("Clerk / Google OAuth", ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "CLERK_SECRE
 const smtpCount = group("SMTP email", ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"], { requiredInProd: false });
 if (smtpCount === 0) {
   warnings.push("SMTP not set — OTP/reset emails fall back to console logging (fine for dev, NOT for production).");
-}
-
-// ── Stripe (optional payment method; manual methods work without it) ────────
-const stripeConfigured = has("STRIPE_API_KEY") || has("STRIPE_WEBHOOK_SECRET");
-if (stripeConfigured) {
-  if (!has("STRIPE_API_KEY")) {
-    errors.push("STRIPE_WEBHOOK_SECRET is set but STRIPE_API_KEY is missing.");
-  } else if (!/^sk_/.test(val("STRIPE_API_KEY"))) {
-    warnings.push("STRIPE_API_KEY does not start with 'sk_' (expected a secret key, not a publishable key).");
-  }
-
-  if (!has("STRIPE_WEBHOOK_SECRET")) {
-    errors.push("STRIPE_API_KEY is set but STRIPE_WEBHOOK_SECRET is missing (webhook cannot verify events).");
-  } else if (!/^whsec_/.test(val("STRIPE_WEBHOOK_SECRET"))) {
-    // MR-5: a pk_test_/sk_ value here makes every webhook fail signature verification.
-    errors.push(
-      "STRIPE_WEBHOOK_SECRET must start with 'whsec_' (found a different key type). " +
-        "Stripe webhook signature verification will reject EVERY event until this is a real webhook signing secret. [MR-5]"
-    );
-  }
-
-  const appUrlSet = has("NEXT_PUBLIC_APP_URL") || has("APP_URL");
-  if (!appUrlSet) {
-    warnings.push(
-      "Stripe is configured but neither NEXT_PUBLIC_APP_URL nor APP_URL is set — " +
-        "Stripe success/cancel URLs will fall back to http://localhost:3000."
-    );
-  }
-} else {
-  notes.push("Stripe not configured — Stripe checkout is OFF (manual payment methods still work).");
 }
 
 // ── Recommended / operational ───────────────────────────────────────────────
