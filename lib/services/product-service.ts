@@ -224,7 +224,7 @@ export async function listProducts(
       ? [{ price: "asc" }, { id: "desc" }]
       : sort === "price-high-to-low"
         ? [{ price: "desc" }, { id: "desc" }]
-        : [{ createdAt: "desc" }, { id: "desc" }];
+        : [{ id: "desc" }];
 
   const rows = await db.product.findMany({
     where,

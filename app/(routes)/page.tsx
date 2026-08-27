@@ -9,6 +9,7 @@ import { listCategories, listBillboards } from "@/lib/services/catalog-service";
 import { listProducts } from "@/lib/services/product-service";
 import { getLiveDeals } from "@/lib/services/deal-service";
 import type { Deal } from "@/types";
+import HomeProductSection from "@/components/store/home-product-section";
 
 // Rendered per-request so fresh catalog/deals show without a rebuild. Data is
 // read DIRECTLY through the service layer (no self-HTTP), so SSR works
@@ -94,6 +95,8 @@ const HomePage = async () => {
           <CarouselFeatured data={featuredProducts} />
         </div>
       )}
+
+      <HomeProductSection />
 
       <Footer />
     </>
