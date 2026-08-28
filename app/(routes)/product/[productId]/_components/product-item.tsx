@@ -49,9 +49,9 @@ const ProductItem = () => {
             {(productQuery.error as Error)?.message ||
               "This product could not be loaded."}
           </p>
-          <Link href="/shop">
-            <Button variant="outline">Back to shop</Button>
-          </Link>
+          <Button asChild variant="outline">
+            <Link href="/shop">Back to shop</Link>
+          </Button>
         </div>
       </Container>
     );

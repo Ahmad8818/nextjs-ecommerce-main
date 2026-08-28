@@ -31,12 +31,12 @@ const TitleHeader = ({ title, description, count, url, backUrl, backLabel = "Bac
             {title} {count !== undefined ? `(${count})` : ""}
           </h1>
           {url && (
-            <Link href={url}>
-              <Button size="sm" className="bg-green-600">
+            <Button asChild size="sm" className="bg-green-600">
+              <Link href={url}>
                 <AddIcon />
                 Add New
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           )}
         </div>
         <p className="text-gray-700 text-sm">{description}</p>

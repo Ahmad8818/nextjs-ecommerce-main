@@ -48,12 +48,12 @@ const TableCategories = () => {
         count={isLoading ? undefined : categories.length}
         description="Manage store categories. Categories are independent of billboards."
         actions={
-          <Link href="/admin/categories/new">
-            <Button className="rounded-full font-bold gap-2">
+          <Button asChild className="rounded-full font-bold gap-2">
+            <Link href="/admin/categories/new">
               <Plus size={16} />
               New Category
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
@@ -73,9 +73,9 @@ const TableCategories = () => {
         <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-3">
           <p className="text-base font-bold text-neutral-900">No categories yet</p>
           <p className="text-sm text-neutral-500">Add your first category to get started.</p>
-          <Link href="/admin/categories/new">
-            <Button className="rounded-full font-bold mt-1">Add Category</Button>
-          </Link>
+          <Button asChild className="mt-1 rounded-full font-bold">
+            <Link href="/admin/categories/new">Add Category</Link>
+          </Button>
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">

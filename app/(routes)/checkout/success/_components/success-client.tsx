@@ -64,9 +64,9 @@ export default function SuccessClient() {
           <Button variant="outline" onClick={() => refetch()}>
             Try again
           </Button>
-          <Link href="/account/orders">
-            <Button>My orders</Button>
-          </Link>
+          <Button asChild>
+            <Link href="/account/orders">My orders</Link>
+          </Button>
         </div>
       </div>
     );
@@ -198,14 +198,14 @@ export default function SuccessClient() {
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-        <Link href={`/account/orders/${order.id}`}>
-          <Button variant="outline" className="w-full sm:w-auto">
+        <Button asChild variant="outline" className="w-full sm:w-auto">
+          <Link href={`/account/orders/${order.id}`}>
             View order &amp; tracking
-          </Button>
-        </Link>
-        <Link href="/shop">
-          <Button className="w-full sm:w-auto">Continue shopping</Button>
-        </Link>
+          </Link>
+        </Button>
+        <Button asChild className="w-full sm:w-auto">
+          <Link href="/shop">Continue shopping</Link>
+        </Button>
       </div>
     </div>
   );

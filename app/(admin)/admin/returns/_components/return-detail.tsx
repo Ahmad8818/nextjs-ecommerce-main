@@ -69,7 +69,7 @@ export default function ReturnDetail({ id }: { id: string }) {
         <p className="text-sm font-semibold text-red-900">We couldn&apos;t load this return request.</p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => refetch()} className="rounded-full gap-2"><RefreshCw size={14} />Try again</Button>
-          <Link href="/admin/returns"><Button className="rounded-full">Back to returns</Button></Link>
+          <Button asChild className="rounded-full"><Link href="/admin/returns">Back to returns</Link></Button>
         </div>
       </div>
     );

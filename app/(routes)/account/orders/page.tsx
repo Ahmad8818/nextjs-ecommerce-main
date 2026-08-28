@@ -52,11 +52,11 @@ export default function OrdersPage() {
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-neutral-200 py-12 text-center">
             <Package className="h-7 w-7 text-neutral-300" />
             <p className="text-sm text-neutral-500">You haven&apos;t placed any orders yet.</p>
-            <Link href="/shop">
-              <Button size="sm" variant="outline">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/shop">
                 Start shopping
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         ) : (
           <>
@@ -74,7 +74,7 @@ export default function OrdersPage() {
                       <StatusBadge status={o.orderStatus} />
                     </div>
                     <p className="mt-1 text-sm text-neutral-500">
-                      {new Date(o.createdAt).toLocaleDateString()} · {count} item
+                      {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: "UTC" })} · {count} item
                       {count === 1 ? "" : "s"}
                     </p>
                   </div>

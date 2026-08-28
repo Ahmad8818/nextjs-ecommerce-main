@@ -103,12 +103,12 @@ const TableSizes = () => {
         count={isLoading ? undefined : (data?.length ?? 0)}
         description="Manage sizes for your store. A size in use by a product or variant can't be deleted."
         actions={
-          <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>
-            <Button className="rounded-full font-bold gap-2">
+          <Button asChild className="rounded-full font-bold gap-2">
+            <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>
               <Plus size={16} />
               New Size
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
@@ -152,9 +152,9 @@ const TableSizes = () => {
         <div className="flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-neutral-200/80 bg-white text-center shadow-card space-y-3">
           <p className="text-base font-bold text-neutral-900">No sizes yet</p>
           <p className="text-sm text-neutral-500">Add your first size to get started.</p>
-          <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>
-            <Button className="rounded-full font-bold mt-1">Add Size</Button>
-          </Link>
+          <Button asChild className="mt-1 rounded-full font-bold">
+            <Link href={selectedCategoryId ? `/admin/sizes/new?categoryId=${selectedCategoryId}` : "/admin/sizes/new"}>Add Size</Link>
+          </Button>
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">

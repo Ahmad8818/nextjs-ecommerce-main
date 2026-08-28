@@ -36,11 +36,11 @@ const HeroSlider = ({ slides }: { slides: HeroSlide[] }) => {
               Explore our handpicked catalog of high quality items.
             </p>
             <div className="pt-2">
-              <Link href="/shop">
-                <Button size="lg" className="rounded-full gap-2">
+              <Button asChild size="lg" className="rounded-full gap-2">
+                <Link href="/shop">
                   Shop Collection <ArrowRight size={18} />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -77,9 +77,9 @@ const HeroSlider = ({ slides }: { slides: HeroSlide[] }) => {
                       {slide.label}
                     </h2>
                     <div className="pt-1">
-                      <Button size="lg" className="rounded-full gap-2 bg-white text-neutral-900 hover:bg-neutral-100 shadow-md">
+                      <span className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-7 text-base font-semibold text-neutral-900 shadow-md">
                         Shop Now <ArrowRight size={18} />
-                      </Button>
+                      </span>
                     </div>
                   </div>
                 )}

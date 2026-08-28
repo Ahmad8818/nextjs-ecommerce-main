@@ -104,9 +104,9 @@ export default function OrderDetail({ id }: { id: string }) {
             <RefreshCw size={14} />
             <span>Try again</span>
           </Button>
-          <Link href="/admin/orders">
-            <Button className="rounded-full">Back to orders</Button>
-          </Link>
+          <Button asChild className="rounded-full">
+            <Link href="/admin/orders">Back to orders</Link>
+          </Button>
         </div>
       </div>
     );
@@ -144,7 +144,7 @@ export default function OrderDetail({ id }: { id: string }) {
               <StatusBadge status={status} className="text-sm" />
             </div>
             <p className="mt-1.5 text-sm text-neutral-500">
-              Placed {new Date(order.createdAt).toLocaleString()}
+              Placed {new Date(order.createdAt).toLocaleString("en-US", { timeZone: "UTC" })}
             </p>
             <p className="mt-0.5 text-sm font-semibold text-neutral-700">
               {order.customerName ?? "—"}

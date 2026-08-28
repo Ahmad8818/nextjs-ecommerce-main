@@ -20,7 +20,7 @@ export default function OrderTimeline({ history }: { history: ClientStatusHistor
             <p className="text-sm font-medium text-neutral-900">{statusLabel(h.status)}</p>
             {h.message && <p className="text-sm text-neutral-500">{h.message}</p>}
             <p className="text-xs text-neutral-400">
-              {new Date(h.createdAt).toLocaleString()}
+              {new Date(h.createdAt).toLocaleString("en-US", { timeZone: "UTC" })}
             </p>
           </li>
         );

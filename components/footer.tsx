@@ -1,7 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import FooterAccountLinks from "./footer-account-links";
-import { getPublicStoreSettings } from "@/lib/services/settings-service";
 import { siteConfig } from "@/config/site";
 import {
   Facebook,
@@ -18,6 +20,17 @@ import {
   Music2,
   Clock3,
 } from "lucide-react";
+
+type PublicStoreSettings = {
+  storeName?: string | null;
+  description?: string | null;
+  supportEmail?: string | null;
+  storePhone?: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  supportHours?: string | null;
+  social?: Record<string, string> | null;
+};
 
 const shopLinks = [
   { label: "All Products", href: "/shop" },
@@ -50,20 +63,36 @@ function normalizeUrl(value: string | null | undefined, type: "social" | "phone"
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-const Footer = async () => {
+const Footer = () => {
+  const [settings, setSettings] = useState<PublicStoreSettings>({});
   const year = new Date().getFullYear();
-  const settings = await getPublicStoreSettings().catch(() => null);
 
-  const storeName = settings?.storeName || siteConfig.name;
-  const storeDescription = settings?.description || siteConfig.description;
-  const socialLinks = Object.entries(settings?.social ?? {}).filter(
+  useEffect(() => {
+    let mounted = true;
+
+    fetch("/api/settings")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (mounted) setSettings(json || {});
+      })
+      .catch(() => undefined);
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const storeName = settings.storeName || siteConfig.name;
+  const storeDescription = settings.description || siteConfig.description;
+  const socialLinks = Object.entries(settings.social ?? {}).filter(
     ([, url]) => typeof url === "string" && url.trim().length > 0
   );
-  const supportEmail = settings?.supportEmail || null;
-  const phoneNumber = settings?.storePhone || null;
-  const whatsapp = settings?.whatsapp || null;
-  const address = settings?.address || "Faisalabad, Pakistan";
-  const supportHours = settings?.supportHours || "Mon - Sat: 9:00 AM - 8:00 PM";
+  const supportEmail = settings.supportEmail || null;
+  const phoneNumber = settings.storePhone || null;
+  const whatsapp = settings.whatsapp || null;
+  const address = settings.address || "Faisalabad, Pakistan";
+  const supportHours = settings.supportHours || "Mon - Sat: 9:00 AM - 8:00 PM";
 
   return (
     <footer className="mt-20 border-t border-neutral-200 bg-neutral-900 text-neutral-300">

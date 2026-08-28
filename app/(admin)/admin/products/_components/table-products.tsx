@@ -70,12 +70,12 @@ export default function ProductTable() {
         count={isLoading ? undefined : products.length}
         description="Manage products, variants and stock for your store"
         actions={
-          <Link href="/admin/products/new">
-            <Button className="rounded-full font-bold gap-2">
+          <Button asChild className="rounded-full font-bold gap-2">
+            <Link href="/admin/products/new">
               <Plus size={16} />
               New Product
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
@@ -96,9 +96,9 @@ export default function ProductTable() {
           <Package size={40} className="text-neutral-300" />
           <p className="text-base font-bold text-neutral-900">No products yet</p>
           <p className="text-sm text-neutral-500">Add your first product to get started.</p>
-          <Link href="/admin/products/new" className="mt-1">
-            <Button className="rounded-full font-bold">Add First Product</Button>
-          </Link>
+          <Button asChild className="mt-1 rounded-full font-bold">
+            <Link href="/admin/products/new">Add First Product</Link>
+          </Button>
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">

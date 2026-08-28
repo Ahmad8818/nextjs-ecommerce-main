@@ -79,9 +79,9 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           <Button variant="outline" onClick={() => refetch()}>
             Try again
           </Button>
-          <Link href="/account/orders">
-            <Button>Back to orders</Button>
-          </Link>
+          <Button asChild>
+            <Link href="/account/orders">Back to orders</Link>
+          </Button>
         </div>
       </div>
     );
@@ -111,7 +111,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
         <div>
           <h2 className="text-xl font-bold text-neutral-900">{order.orderNumber ?? order.id}</h2>
           <p className="mt-1 text-sm text-neutral-500">
-            Placed {new Date(order.createdAt).toLocaleString()}
+            Placed {new Date(order.createdAt).toLocaleString("en-US", { timeZone: "UTC" })}
           </p>
         </div>
         <StatusBadge status={status} className="text-sm" />

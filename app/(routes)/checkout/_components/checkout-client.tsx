@@ -54,6 +54,11 @@ export default function CheckoutClient() {
 
   const [address, setAddress] = useState<AddressSelection | null>(null);
   const [payment, setPayment] = useState<PaymentSelection | null>(null);
+  const [cartHydrated, setCartHydrated] = useState(false);
+
+  useEffect(() => {
+    setCartHydrated(true);
+  }, []);
 
   // Redirect unauthenticated users to sign in (server also enforces this).
   useEffect(() => {
@@ -80,7 +85,7 @@ export default function CheckoutClient() {
 
   // Idempotency key: stable per cart-intent. Changing the cart is a new intent
   // (new key); double-clicking Place Order reuses it (server dedups).
-  const keyRef = useRef<{ sig: string; key: string }>({ sig: cartSignature, key: genKey() });
+  const keyRef = useRef<{ sig: string; key: string }>({ sig: "", key: "" });
   if (keyRef.current.sig !== cartSignature) {
     keyRef.current = { sig: cartSignature, key: genKey() };
   }
@@ -134,7 +139,7 @@ export default function CheckoutClient() {
     },
   });
 
-  if (authLoading || !isAuthenticated) {
+  if (!cartHydrated || authLoading || !isAuthenticated) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-neutral-900" />
@@ -151,12 +156,12 @@ export default function CheckoutClient() {
           </div>
           <h1 className="text-2xl font-extrabold text-neutral-900 tracking-tight">Your checkout cart is empty</h1>
           <p className="text-sm text-neutral-500 max-w-sm">Please add items to your cart before proceeding to checkout.</p>
-          <Link href="/shop">
-            <Button size="lg" className="rounded-full gap-2 px-7 mt-2">
+          <Button asChild size="lg" className="rounded-full gap-2 px-7 mt-2">
+            <Link href="/shop">
               <span>Return to Catalog</span>
               <ArrowRight size={18} />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </Container>
     );

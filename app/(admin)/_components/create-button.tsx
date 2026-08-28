@@ -32,12 +32,12 @@ const CreateButton = () => {
   if (!action || pathname.startsWith(action.href)) return null;
 
   return (
-    <Link href={action.href}>
-      <Button size="sm" className="rounded-full gap-1.5 px-4 font-bold shadow-sm">
+    <Button asChild size="sm" className="rounded-full gap-1.5 px-4 font-bold shadow-sm">
+      <Link href={action.href}>
         <Plus size={16} />
         <span>{action.label}</span>
-      </Button>
-    </Link>
+      </Link>
+    </Button>
   );
 };
 

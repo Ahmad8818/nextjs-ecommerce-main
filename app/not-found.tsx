@@ -25,12 +25,12 @@ export default function NotFound() {
               The page you are looking for doesn&apos;t exist or has been moved.
             </p>
             <div className="pt-3">
-              <Link href="/">
-                <Button size="lg" className="rounded-full gap-2 px-7">
+              <Button asChild size="lg" className="rounded-full gap-2 px-7">
+                <Link href="/">
                   <ArrowLeft size={18} />
                   <span>Back to Homepage</span>
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </Container>

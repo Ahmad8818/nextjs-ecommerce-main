@@ -83,12 +83,12 @@ const TableDeals = () => {
         count={isLoading ? undefined : deals.length}
         description="Discounts are applied server-side. Percentage, fixed, and Buy X Get Y promotions are enforced at checkout."
         actions={
-          <Link href="/admin/deals/new">
-            <Button className="rounded-full font-bold gap-2">
+          <Button asChild className="rounded-full font-bold gap-2">
+            <Link href="/admin/deals/new">
               <Plus size={16} />
               New Deal
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
@@ -109,9 +109,9 @@ const TableDeals = () => {
           <Tag size={40} className="text-neutral-300" />
           <p className="text-base font-bold text-neutral-900">No deals yet</p>
           <p className="text-sm text-neutral-500">Create one to start a promotion.</p>
-          <Link href="/admin/deals/new">
-            <Button className="rounded-full font-bold mt-1">Create Deal</Button>
-          </Link>
+          <Button asChild className="mt-1 rounded-full font-bold">
+            <Link href="/admin/deals/new">Create Deal</Link>
+          </Button>
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">

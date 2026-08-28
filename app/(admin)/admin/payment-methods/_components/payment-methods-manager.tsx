@@ -98,12 +98,12 @@ const PaymentMethodsManager = () => {
         count={isLoading ? undefined : methods.length}
         description="Only enabled methods appear at checkout. Reorder to control display order. Gateway credentials are never exposed to customers."
         actions={
-          <Link href="/admin/payment-methods/new">
-            <Button className="rounded-full font-bold gap-2">
+          <Button asChild className="rounded-full font-bold gap-2">
+            <Link href="/admin/payment-methods/new">
               <Plus size={16} />
               Add Method
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
@@ -124,9 +124,9 @@ const PaymentMethodsManager = () => {
           <CreditCard size={40} className="text-neutral-300" />
           <p className="text-base font-bold text-neutral-900">No payment methods yet</p>
           <p className="text-sm text-neutral-500">Add Cash on Delivery, JazzCash, Easypaisa or Bank Transfer.</p>
-          <Link href="/admin/payment-methods/new">
-            <Button className="rounded-full font-bold mt-1">Add Method</Button>
-          </Link>
+          <Button asChild className="mt-1 rounded-full font-bold">
+            <Link href="/admin/payment-methods/new">Add Method</Link>
+          </Button>
         </div>
       ) : (
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-card overflow-hidden">

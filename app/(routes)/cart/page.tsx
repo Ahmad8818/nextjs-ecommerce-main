@@ -43,12 +43,12 @@ const CartPage = () => {
                 </p>
               </div>
               <div className="pt-2">
-                <Link href="/shop">
-                  <Button size="lg" className="rounded-full gap-2 px-7">
+                <Button asChild size="lg" className="rounded-full gap-2 px-7">
+                  <Link href="/shop">
                     <span>Explore Products</span>
                     <ArrowRight size={18} />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </div>
           ) : (
