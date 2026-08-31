@@ -32,7 +32,7 @@ export async function sendMail(opts: {
   text?: string;
 }): Promise<void> {
   const transporter = getTransporter();
-  const from = process.env.SMTP_FROM || "Kemal Store <no-reply@kemalstore.local>";
+  const from = process.env.SMTP_FROM || "Dreamora Store <no-reply@dreamorastore.local>";
 
   if (!transporter) {
     // Development fallback — no SMTP configured.

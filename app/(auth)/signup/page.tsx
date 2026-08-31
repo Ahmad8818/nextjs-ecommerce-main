@@ -37,7 +37,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Join Kemal Store"
+      subtitle="Join Dreamora Store"
       footer={
         <>
           Already have an account?{" "}

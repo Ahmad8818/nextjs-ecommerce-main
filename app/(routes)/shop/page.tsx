@@ -1,10 +1,20 @@
 import { Suspense } from "react";
 import ProductGrid, { ProductGridSkeleton } from "@/components/store/product-grid";
-
+import { siteConfig } from "@/config/site";
 
 export const metadata = {
   title: "Shop All Products",
-  description: "Browse our complete catalog of high quality products with fast shipping.",
+  description:
+    "Explore the full Dreamora Collections catalog of premium bedding and everyday home essentials, thoughtfully curated for comfort and quality.",
+  alternates: {
+    canonical: "/shop",
+  },
+  openGraph: {
+    title: `Shop All Products | ${siteConfig.name}`,
+    description:
+      "Browse premium bedding and home essentials from Dreamora Collections with quality craftsmanship and dependable delivery.",
+    url: `${siteConfig.url}/shop`,
+  },
 };
 
 const ShopPage = ({

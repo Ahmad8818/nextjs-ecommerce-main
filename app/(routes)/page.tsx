@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import CarouselFeatured from "@/components/CarouselFeatured";
 import { CarouselSpacing } from "@/components/CarouselSpacing";
 import DealsSection from "@/components/deals-section";
@@ -5,11 +6,21 @@ import Footer from "@/components/footer";
 import HeroSlider, { HeroSlide } from "@/components/hero-slider";
 import TitleHeader from "@/components/title-header";
 import Container from "@/components/ui/container";
+import { siteConfig } from "@/config/site";
 import { listCategories, listBillboards } from "@/lib/services/catalog-service";
 import { listProducts } from "@/lib/services/product-service";
 import { getLiveDeals } from "@/lib/services/deal-service";
 import type { Deal } from "@/types";
 import HomeProductSection from "@/components/store/home-product-section";
+
+export const metadata: Metadata = {
+  title: "Premium Bedding & Home Collections",
+  description:
+    "Discover premium bedding, home textiles, and comfort-first essentials from Dreamora Collections with quality craftsmanship and curated collections for modern homes in Pakistan.",
+  alternates: {
+    canonical: "/",
+  },
+};
 
 // Rendered per-request so fresh catalog/deals show without a rebuild. Data is
 // read DIRECTLY through the service layer (no self-HTTP), so SSR works

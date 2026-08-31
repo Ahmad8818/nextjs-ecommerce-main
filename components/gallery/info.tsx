@@ -158,7 +158,7 @@ const Info: React.FC<InfoProps> = ({ data }) => {
         </h1>
       </div>
 
-      {/* Price & Badges */}
+      {/* Price & Badges
       <div className="flex flex-wrap items-center gap-3">
         {priceNode}
         {data.badges.slice(0, 2).map((b) => (
@@ -169,7 +169,7 @@ const Info: React.FC<InfoProps> = ({ data }) => {
             {b.label}
           </span>
         ))}
-      </div>
+      </div> */}
 
       {outOfStock && (
         <span className="inline-block rounded-full bg-neutral-900 px-3.5 py-1 text-xs font-semibold text-white">
@@ -180,6 +180,18 @@ const Info: React.FC<InfoProps> = ({ data }) => {
       {/* Description */}
       <div className="border-t border-b border-neutral-200/80 py-4">
         <p className="text-sm text-neutral-600 leading-relaxed">{data.description}</p>
+      </div>
+  {/* Price & Badges */}
+      <div className="flex flex-wrap items-center gap-3">
+        {priceNode}
+        {data.badges.slice(0, 2).map((b) => (
+          <span
+            key={b.dealId}
+            className="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white shadow-sm uppercase tracking-wide"
+          >
+            {b.label}
+          </span>
+        ))}
       </div>
 
       {/* Size (variant-backed) */}

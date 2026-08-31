@@ -5,6 +5,11 @@ import Container from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, FileQuestion } from "lucide-react";
 
+export const metadata = {
+  title: "Page Not Found",
+  description: "The page you are looking for is not available at Dreamora Collections.",
+};
+
 export default function NotFound() {
   return (
     <div className="flex flex-col min-h-screen bg-neutral-50/50">

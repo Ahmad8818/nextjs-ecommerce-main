@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, isAdmin } from "@/lib/authz";
 
 export const metadata = {
-  title: "Admin Workspace | Kemal Store",
+  title: "Admin Workspace | Dreamora Store",
   description: "Operations, inventory, and order management workspace",
 };
 

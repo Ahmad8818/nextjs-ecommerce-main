@@ -539,7 +539,7 @@ model Notification {
 model StoreSettings {
   id                 String  @id @default(cuid()) @map("_id")
   key                String  @unique @default("singleton")
-  storeName          String  @default("Kemal Store")
+  storeName          String  @default("Dreamora Store")
   description        String?
   currencyCode       String  @default("PKR")
   currencySymbol     String  @default("₨")
