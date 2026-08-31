@@ -31,6 +31,16 @@ const percent = z
 
 const optionalId = z.string().trim().min(1).optional().nullable();
 
+const weightKg = z.coerce
+  .number()
+  .refine((value) => Number.isFinite(value), "Weight must be a valid number")
+  .refine((value) => value > 0, "Weight must be greater than 0")
+  .refine((value) => value <= 1000, "Weight must be realistic for shipping")
+  .refine(
+    (value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6,
+    "Weight precision is limited to 3 decimal places"
+  );
+
 // ── Product variants ──────────────────────────────────────────────────
 export const variantInputSchema = z.object({
   // Existing variant id (present when editing an already-persisted variant).
@@ -45,6 +55,7 @@ export const variantInputSchema = z.object({
     .max(60, "SKU is too long")
     .regex(/^[A-Za-z0-9._-]+$/, "SKU may use letters, numbers, . _ -"),
   price: money,
+  weightKg,
   stockQuantity: intNonNeg.default(0),
   lowStockThreshold: intNonNeg.default(5),
   active: z.boolean().default(true),

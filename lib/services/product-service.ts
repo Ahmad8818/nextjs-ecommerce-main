@@ -89,6 +89,7 @@ function rawVariantsFor(product: DbProductWithVariants): RawVariant[] {
       color: v.color,
       sku: v.sku,
       price: v.price,
+      weightKg: v.weightKg ?? null,
       stockQuantity: v.stockQuantity,
       reservedQuantity: v.reservedQuantity,
       lowStockThreshold: v.lowStockThreshold,
@@ -104,6 +105,7 @@ function rawVariantsFor(product: DbProductWithVariants): RawVariant[] {
       color: null,
       sku: `DEFAULT-${product.id}`,
       price: product.price,
+      weightKg: 0.5,
       stockQuantity: LEGACY_STOCK_SENTINEL,
       reservedQuantity: 0,
       lowStockThreshold: 5,
@@ -401,6 +403,7 @@ export interface CreateProductArgs {
     color?: string | null;
     sku: string;
     price: number;
+    weightKg: number;
     stockQuantity: number;
     lowStockThreshold: number;
     active: boolean;
@@ -443,6 +446,7 @@ export async function createProduct(input: CreateProductArgs, images: ProductWri
               color: v.color || undefined,
               sku: v.sku,
               price: v.price,
+              weightKg: v.weightKg,
               stockQuantity: v.stockQuantity,
               lowStockThreshold: v.lowStockThreshold,
               active: v.active,
@@ -471,6 +475,7 @@ export interface UpdateProductArgs {
     color?: string | null;
     sku: string;
     price: number;
+    weightKg: number;
     stockQuantity: number;
     lowStockThreshold: number;
     active: boolean;
@@ -548,6 +553,7 @@ export async function updateProduct(
             color: v.color || null,
             sku: v.sku,
             price: v.price,
+            weightKg: v.weightKg,
             stockQuantity: v.stockQuantity,
             lowStockThreshold: v.lowStockThreshold,
             active: v.active,
@@ -562,6 +568,7 @@ export async function updateProduct(
             color: v.color || undefined,
             sku: v.sku,
             price: v.price,
+            weightKg: v.weightKg,
             stockQuantity: v.stockQuantity,
             lowStockThreshold: v.lowStockThreshold,
             active: v.active,

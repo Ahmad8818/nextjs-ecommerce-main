@@ -26,6 +26,7 @@ export interface VariantRow {
   color: string;
   sku: string;
   price: string;
+  weightKg: string;
   stockQuantity: string;
   lowStockThreshold: string;
   active: boolean;
@@ -47,6 +48,7 @@ export function newVariantRow(): VariantRow {
     color: "",
     sku: "",
     price: "",
+    weightKg: "0.5",
     stockQuantity: "0",
     lowStockThreshold: "5",
     active: true,
@@ -62,6 +64,7 @@ export function rowsFromVariants(
     color?: string | null;
     sku: string;
     price: number;
+    weightKg?: number | null;
     stockQuantity: number;
     lowStockThreshold: number;
     active: boolean;
@@ -75,6 +78,7 @@ export function rowsFromVariants(
     color: v.color ?? "",
     sku: v.sku,
     price: String(v.price ?? ""),
+    weightKg: String(v.weightKg ?? 0.5),
     stockQuantity: String(v.stockQuantity ?? 0),
     lowStockThreshold: String(v.lowStockThreshold ?? 5),
     active: v.active !== false,
@@ -89,6 +93,7 @@ export interface SerializedVariant {
   color: string | null;
   sku: string;
   price: number;
+  weightKg: number;
   stockQuantity: number;
   lowStockThreshold: number;
   active: boolean;
@@ -105,6 +110,7 @@ export function serializeVariants(rows: VariantRow[]): SerializedVariant[] {
       color: r.color.trim() ? r.color.trim() : null,
       sku: r.sku.trim(),
       price: Number(r.price) || 0,
+      weightKg: Number(r.weightKg) || 0.5,
       stockQuantity: Math.max(0, Math.trunc(Number(r.stockQuantity) || 0)),
       lowStockThreshold: Math.max(0, Math.trunc(Number(r.lowStockThreshold) || 0)),
       active: r.active,
@@ -123,6 +129,7 @@ export function validateVariants(rows: VariantRow[]): string | null {
     if (!/^[A-Za-z0-9._-]+$/.test(v.sku))
       return `SKU "${v.sku}" may only use letters, numbers, . _ -`;
     if (v.price <= 0) return `Variant "${v.sku}" needs a price greater than 0.`;
+    if (!Number.isFinite(v.weightKg) || v.weightKg <= 0) return `Variant "${v.sku}" needs a weight greater than 0 KG.`;
     const key = v.sku.toLowerCase();
     if (seen.has(key)) return `Duplicate SKU "${v.sku}".`;
     seen.add(key);
@@ -175,6 +182,7 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
                 <th className="p-2 font-medium">Colour</th>
                 <th className="p-2 font-medium">SKU</th>
                 <th className="p-2 font-medium">Price ({CURRENCY.symbol})</th>
+                <th className="p-2 font-medium">Weight (KG)</th>
                 <th className="p-2 font-medium">Stock</th>
                 <th className="p-2 font-medium">Low‑stock</th>
                 <th className="p-2 text-center font-medium">Active</th>
@@ -226,6 +234,16 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
                       min={0}
                       value={r.price}
                       onChange={(e) => update(r.key, { price: normalizeNumericInput(e.target.value) })}
+                    />
+                  </td>
+                  <td className="p-1">
+                    <Input
+                      className="h-9 w-24"
+                      type="number"
+                      step="0.01"
+                      min={0.01}
+                      value={r.weightKg}
+                      onChange={(e) => update(r.key, { weightKg: normalizeNumericInput(e.target.value) })}
                     />
                   </td>
                   <td className="p-1">

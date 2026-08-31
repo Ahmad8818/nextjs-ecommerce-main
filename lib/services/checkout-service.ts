@@ -35,6 +35,7 @@ export interface PricedLine {
   color: string | null;
   unitOriginalPrice: number;
   unitPrice: number; // effective (after best deal / product discount)
+  weightKg: number | null;
   quantity: number;
   lineSubtotal: number;
   lineOriginalSubtotal: number;
@@ -58,6 +59,8 @@ export interface CartQuote {
 export interface CheckoutQuote extends CartQuote {
   deliveryCharge: number;
   deliveryConfigured: boolean;
+  totalWeightKg: number;
+  deliveryRatePerKg: number;
   total: number; // subtotal + delivery (NO TAX — CLAUDE.md)
 }
 
@@ -138,6 +141,7 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
         color: null,
         unitOriginalPrice: 0,
         unitPrice: 0,
+        weightKg: null,
         quantity: item.quantity,
         lineSubtotal: 0,
         lineOriginalSubtotal: 0,
@@ -200,6 +204,7 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
       color: variant.color,
       unitOriginalPrice: variant.price,
       unitPrice: round2(lineSubtotal / qty),
+      weightKg: variant.weightKg ?? 0.5,
       quantity: qty,
       lineSubtotal,
       lineOriginalSubtotal,
@@ -230,12 +235,18 @@ export async function quoteCheckout(
   region: { country: string; city?: string | null }
 ): Promise<CheckoutQuote> {
   const cart = await priceCart(items);
-  const delivery = await resolveDeliveryCharge(region);
+  const weightItems = cart.lines.map((line) => ({
+    quantity: line.quantity,
+    weightKg: line.weightKg ?? 0.5,
+  }));
+  const delivery = await resolveDeliveryCharge(region, weightItems);
   const total = round2(cart.subtotal + delivery.charge);
   return {
     ...cart,
     deliveryCharge: delivery.charge,
     deliveryConfigured: delivery.configured,
+    totalWeightKg: delivery.totalWeightKg ?? 0,
+    deliveryRatePerKg: delivery.deliveryRatePerKg ?? 0,
     total,
   };
 }

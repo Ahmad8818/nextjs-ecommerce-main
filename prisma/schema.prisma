@@ -202,6 +202,7 @@ model ProductVariant {
   color             String?
   sku               String  @unique
   price             Float
+  weightKg          Float?
   stockQuantity     Int     @default(0)
   reservedQuantity  Int     @default(0)
   lowStockThreshold Int     @default(5)
@@ -359,6 +360,7 @@ model Order {
   customerEmail     String?
   customerPhone     String?
   stripeSessionId   String?
+  shipping          Json?
   // App-enforced idempotency for order creation (client-generated key). Optional
   // for legacy docs; new orders always set it. Guards double-submit (Order Rules).
   idempotencyKey    String?
@@ -399,6 +401,7 @@ model OrderItem {
   size      String?
   color     String?
   unitPrice Float?
+  weightKg  Float?
   quantity  Int?
   discount  Float?
   subtotal  Float?
@@ -534,20 +537,21 @@ model Notification {
 }
 
 model StoreSettings {
-  id             String  @id @default(cuid()) @map("_id")
-  key            String  @unique @default("singleton")
-  storeName      String  @default("Kemal Store")
-  description    String?
-  currencyCode   String  @default("PKR")
-  currencySymbol String  @default("₨")
-  supportEmail   String?
-  storePhone     String?
-  whatsapp       String?
-  address        String?
-  supportHours   String?
-  social         Json?
-  logoUrl        String?
-  logoPublicId   String?
+  id                 String  @id @default(cuid()) @map("_id")
+  key                String  @unique @default("singleton")
+  storeName          String  @default("Kemal Store")
+  description        String?
+  currencyCode       String  @default("PKR")
+  currencySymbol     String  @default("₨")
+  deliveryRatePerKg  Float?  @default(250)
+  supportEmail       String?
+  storePhone         String?
+  whatsapp           String?
+  address            String?
+  supportHours       String?
+  social             Json?
+  logoUrl            String?
+  logoPublicId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt

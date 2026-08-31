@@ -13,6 +13,7 @@ export interface EditVariant {
   color?: string | null;
   sku: string;
   price: number;
+  weightKg?: number | null;
   stockQuantity: number;
   reservedQuantity: number;
   lowStockThreshold: number;

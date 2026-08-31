@@ -37,6 +37,7 @@ export interface StoreSettingsUpdate {
   description?: string | null;
   currencyCode?: string;
   currencySymbol?: string;
+  deliveryRatePerKg?: number | null;
   supportEmail?: string | null;
   storePhone?: string | null;
   whatsapp?: string | null;
@@ -84,6 +85,7 @@ export interface PublicStoreSettings {
   description: string | null;
   currencyCode: string;
   currencySymbol: string;
+  deliveryRatePerKg: number;
   supportEmail: string | null;
   storePhone: string | null;
   whatsapp: string | null;
@@ -100,6 +102,7 @@ export async function getPublicStoreSettings(): Promise<PublicStoreSettings> {
     description: s.description,
     currencyCode: s.currencyCode,
     currencySymbol: s.currencySymbol,
+    deliveryRatePerKg: Number(s.deliveryRatePerKg ?? 250),
     supportEmail: s.supportEmail,
     storePhone: s.storePhone,
     whatsapp: s.whatsapp,

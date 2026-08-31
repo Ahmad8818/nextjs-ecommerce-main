@@ -25,6 +25,7 @@ interface PublicStoreSettings {
   description: string | null;
   currencyCode: string;
   currencySymbol: string;
+  deliveryRatePerKg: number | null;
   supportEmail: string | null;
   storePhone: string | null;
   whatsapp: string | null;
@@ -59,6 +60,7 @@ const SettingsForm = () => {
     description: "",
     currencyCode: "PKR",
     currencySymbol: "₨",
+    deliveryRatePerKg: "250",
     supportEmail: "",
     storePhone: "",
     whatsapp: "",
@@ -86,6 +88,7 @@ const SettingsForm = () => {
       description: data.description ?? "",
       currencyCode: data.currencyCode ?? "PKR",
       currencySymbol: data.currencySymbol ?? "₨",
+      deliveryRatePerKg: String(data.deliveryRatePerKg ?? 250),
       supportEmail: data.supportEmail ?? "",
       storePhone: data.storePhone ?? "",
       whatsapp: data.whatsapp ?? "",
@@ -119,6 +122,7 @@ const SettingsForm = () => {
         description: form.description.trim() || null,
         currencyCode: form.currencyCode.trim(),
         currencySymbol: form.currencySymbol.trim(),
+        deliveryRatePerKg: Number(form.deliveryRatePerKg) || 250,
         supportEmail: form.supportEmail.trim() || null,
         storePhone: form.storePhone.trim() || null,
         whatsapp: form.whatsapp.trim() || null,
@@ -335,8 +339,23 @@ const SettingsForm = () => {
                     />
                   </div>
                 </div>
+                <div className="flex flex-col gap-y-1.5">
+                  <label htmlFor="deliveryRatePerKg" className="text-xs font-bold uppercase tracking-wide text-neutral-600">
+                    Delivery Rate / KG
+                  </label>
+                  <Input
+                    id="deliveryRatePerKg"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.deliveryRatePerKg}
+                    placeholder="250"
+                    onChange={(e) => setForm({ ...form, deliveryRatePerKg: e.target.value })}
+                    className="rounded-xl w-40"
+                  />
+                </div>
                 <p className="text-sm text-neutral-500 leading-relaxed bg-neutral-50 rounded-xl px-4 py-3 border border-neutral-200/60">
-                  Prices are stored as plain numbers; the symbol and code control how they are displayed across the store. No tax or conversion is applied.
+                  Prices are stored as plain numbers; the symbol and code control how they are displayed across the store. Delivery is computed server-side from total cart weight × this per-KG rate. No tax is applied.
                 </p>
               </>
             )}

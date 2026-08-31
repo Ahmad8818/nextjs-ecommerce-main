@@ -26,6 +26,11 @@ export const storeSettingsUpdateSchema = z.object({
     .transform((v) => v.toUpperCase())
     .optional(),
   currencySymbol: z.string().trim().min(1).max(6).optional(),
+  deliveryRatePerKg: z.coerce
+    .number()
+    .min(0, "Delivery rate cannot be negative")
+    .max(10000, "Delivery rate is too large")
+    .optional(),
   supportEmail: z
     .string()
     .trim()

@@ -32,6 +32,7 @@ export interface RawVariant {
   color?: string | null;
   sku: string;
   price: number;
+  weightKg?: number | null;
   stockQuantity?: number | null;
   reservedQuantity?: number | null;
   lowStockThreshold?: number | null;
@@ -46,6 +47,7 @@ export interface NormalizedVariant {
   color: string | null;
   sku: string;
   price: number; // original / pre-deal
+  weightKg: number | null;
   effectivePrice: number; // after best deal or product discount
   onSale: boolean;
   stockQuantity: number;
@@ -179,6 +181,7 @@ export function normalizeVariant(
     color: raw.color ?? null,
     sku: raw.sku,
     price,
+    weightKg: raw.weightKg ?? null,
     effectivePrice,
     onSale,
     stockQuantity,

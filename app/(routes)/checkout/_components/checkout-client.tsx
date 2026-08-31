@@ -27,6 +27,8 @@ interface QuoteResponse {
   issues: string[];
   deliveryCharge: number | null;
   deliveryConfigured: boolean;
+  totalWeightKg: number | null;
+  deliveryRatePerKg: number | null;
   total: number;
   needsAddress: boolean;
 }
@@ -247,6 +249,14 @@ export default function CheckoutClient() {
                     value={`− ${formatCurrency(quote.discountAmount)}`}
                     valueClass="text-emerald-600 font-semibold"
                   />
+                )}
+                {quote && quote.totalWeightKg != null && quote.totalWeightKg > 0 && (
+                  <div className="flex items-center justify-between text-neutral-600">
+                    <span>Total Weight</span>
+                    <span className="font-medium text-neutral-900">
+                      {quote.totalWeightKg.toFixed(2)} kg
+                    </span>
+                  </div>
                 )}
                 <div className="flex items-center justify-between text-neutral-600">
                   <span>Delivery</span>

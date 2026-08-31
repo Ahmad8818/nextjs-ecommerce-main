@@ -6,56 +6,141 @@ import type {
   DeliveryChargeUpdateInput,
 } from "@/lib/validations/store";
 
-/**
- * Delivery charge engine (Phase 3). Resolves the shipping fee for a destination
- * from admin-managed DeliveryCharge rows. NEVER trust a client-sent delivery
- * value — the checkout/order services call this server-side (Security Rules).
- *
- * Resolution precedence (first active match wins):
- *   1. exact country + city
- *   2. country-level rule (no city)
- *   3. global default (isDefault)
- *   4. none configured → 0 (free) with `configured: false`
- */
+const round2 = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+const round3 = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 1000) / 1000;
+const norm = (s?: string | null) => (s ?? "").trim().toLowerCase();
+
+export interface WeightShippingItem {
+  quantity: number;
+  weightKg: number | string | null | undefined;
+}
 
 export interface DeliveryQuote {
   charge: number;
-  /** Whether an admin-configured rule matched (vs. the free fallback). */
   configured: boolean;
-  matchedBy: "city" | "country" | "default" | "none";
+  matchedBy: "city" | "country" | "default" | "weight" | "none";
+  totalWeightKg?: number;
+  deliveryRatePerKg?: number;
 }
 
-const norm = (s?: string | null) => (s ?? "").trim().toLowerCase();
+export function sanitizeWeightKg(value: number | string | null | undefined): number {
+  const parsed = typeof value === "string" ? Number(value) : value ?? NaN;
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new CheckoutError("Each variant must have a valid weight greater than 0 KG.", 400);
+  }
+  const rounded = round3(parsed);
+  if (rounded <= 0) throw new CheckoutError("Weight must be greater than 0 KG.", 400);
+  return rounded;
+}
 
-export async function resolveDeliveryCharge(region: {
-  country: string;
-  city?: string | null;
-}): Promise<DeliveryQuote> {
+export function normalizeWeightEntry(value: number | string | null | undefined): number {
+  return sanitizeWeightKg(value);
+}
+
+export function calculateWeightBasedShipping(
+  items: WeightShippingItem[],
+  deliveryRatePerKg: number
+): { totalWeightKg: number; deliveryRatePerKg: number; deliveryCharge: number } {
+  if (!Number.isFinite(deliveryRatePerKg) || deliveryRatePerKg <= 0) {
+    throw new CheckoutError("Delivery rate per KG must be greater than 0.", 400);
+  }
+
+  let totalWeightKg = 0;
+  items.forEach((item) => {
+    const qty = Number(item.quantity);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isInteger(qty)) {
+      throw new CheckoutError("Each cart item quantity must be a positive whole number.", 400);
+    }
+    const weight = normalizeWeightEntry(item.weightKg);
+    totalWeightKg += weight * qty;
+  });
+
+  const rate = round2(deliveryRatePerKg);
+  return {
+    totalWeightKg: round3(totalWeightKg),
+    deliveryRatePerKg: rate,
+    deliveryCharge: round2(totalWeightKg * rate),
+  };
+}
+
+export async function getDeliveryRatePerKg(): Promise<number> {
+  const settings = await db.storeSettings.upsert({
+    where: { key: "singleton" },
+    update: {},
+    create: { key: "singleton" },
+  });
+  const value = Number(settings.deliveryRatePerKg ?? 250);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new CheckoutError("Delivery rate per KG is not configured.", 400);
+  }
+  return round2(value);
+}
+
+/**
+ * Delivery charge engine. We keep the existing region rules as a fallback, but the
+ * project’s production shipping model is weight-based. When a cart/order has real
+ * item weights, the server computes the charge from total weight × per-KG rate.
+ */
+export async function resolveDeliveryCharge(
+  region: { country: string; city?: string | null },
+  items?: WeightShippingItem[]
+): Promise<DeliveryQuote> {
   const country = norm(region.country);
   const city = norm(region.city);
-
-  // Bounded fetch — delivery rules are a small admin-managed set.
   const rules = await db.deliveryCharge.findMany({ where: { active: true } });
+
+  const applyMatchedRate = async (
+    rule: { charge: number } | null,
+    matchedBy: DeliveryQuote["matchedBy"]
+  ): Promise<DeliveryQuote> => {
+    if (!rule) return { charge: 0, configured: false, matchedBy: "none" };
+
+    if (items && items.length > 0) {
+      const calculation = calculateWeightBasedShipping(items, rule.charge);
+      return {
+        charge: calculation.deliveryCharge,
+        configured: true,
+        matchedBy,
+        totalWeightKg: calculation.totalWeightKg,
+        deliveryRatePerKg: calculation.deliveryRatePerKg,
+      };
+    }
+
+    return { charge: rule.charge, configured: true, matchedBy };
+  };
 
   if (city) {
     const cityMatch = rules.find(
       (r) => norm(r.country) === country && norm(r.city) === city
     );
-    if (cityMatch) {
-      return { charge: cityMatch.charge, configured: true, matchedBy: "city" };
-    }
+    if (cityMatch) return applyMatchedRate(cityMatch, "city");
   }
 
   const countryMatch = rules.find(
     (r) => norm(r.country) === country && !norm(r.city)
   );
-  if (countryMatch) {
-    return { charge: countryMatch.charge, configured: true, matchedBy: "country" };
-  }
+  if (countryMatch) return applyMatchedRate(countryMatch, "country");
 
   const globalDefault = rules.find((r) => r.isDefault);
-  if (globalDefault) {
-    return { charge: globalDefault.charge, configured: true, matchedBy: "default" };
+  if (globalDefault) return applyMatchedRate(globalDefault, "default");
+
+  if (items && items.length > 0) {
+    try {
+      const deliveryRatePerKg = await getDeliveryRatePerKg();
+      const calculation = calculateWeightBasedShipping(items, deliveryRatePerKg);
+      return {
+        charge: calculation.deliveryCharge,
+        configured: true,
+        matchedBy: "weight",
+        totalWeightKg: calculation.totalWeightKg,
+        deliveryRatePerKg: calculation.deliveryRatePerKg,
+      };
+    } catch (error) {
+      if (error instanceof CheckoutError && region.country) {
+        return { charge: 0, configured: false, matchedBy: "none" };
+      }
+      throw error;
+    }
   }
 
   return { charge: 0, configured: false, matchedBy: "none" };

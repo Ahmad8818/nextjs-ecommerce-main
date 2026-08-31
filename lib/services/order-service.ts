@@ -194,10 +194,17 @@ export async function createOrder(args: CreateOrderArgs): Promise<CreatedOrder> 
   }
 
   // 3. Delivery from the shipping destination.
-  const delivery = await resolveDeliveryCharge({
-    country: args.shippingAddress.country,
-    city: args.shippingAddress.city,
-  });
+  const weightItems = cart.lines.map((line) => ({
+    quantity: line.quantity,
+    weightKg: line.weightKg ?? 0.5,
+  }));
+  const delivery = await resolveDeliveryCharge(
+    {
+      country: args.shippingAddress.country,
+      city: args.shippingAddress.city,
+    },
+    weightItems
+  );
 
   const subtotal = cart.subtotal;
   const discountAmount = cart.discountAmount;
@@ -277,6 +284,11 @@ export async function createOrder(args: CreateOrderArgs): Promise<CreatedOrder> 
           paymentStatus,
           paymentMethodType: args.paymentMethod.type,
           orderStatus: initialStatus,
+          shipping: {
+            totalWeightKg: delivery.totalWeightKg ?? 0,
+            deliveryRatePerKg: delivery.deliveryRatePerKg ?? 0,
+            deliveryCharge,
+          },
           shippingAddress: snapshotAddress(args.shippingAddress),
           customerName: args.customer.name ?? args.shippingAddress.fullName,
           customerEmail: args.customer.email,
@@ -300,6 +312,7 @@ export async function createOrder(args: CreateOrderArgs): Promise<CreatedOrder> 
               size: l.sizeName,
               color: l.color,
               unitPrice: l.unitPrice,
+              weightKg: l.weightKg ?? null,
               quantity: l.quantity,
               discount: round2(l.unitOriginalPrice - l.unitPrice),
               subtotal: l.lineSubtotal,
