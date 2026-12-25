@@ -70,6 +70,8 @@ export interface StoreVariant {
   sizeId: string | null;
   sizeName: string | null;
   color: string | null;
+  colorHex: string | null;
+  colorImage: string | null;
   sku: string;
   price: number; // original / pre-deal
   effectivePrice: number; // after best deal or product discount
@@ -84,6 +86,22 @@ export interface StoreVariant {
   isSynthetic: boolean;
 }
 
+export interface StoreColorSize {
+  variantId: string;
+  sizeName: string | null;
+  sku: string;
+  price: number;
+  effectivePrice: number;
+  availableQuantity: number;
+  inStock: boolean;
+}
+export interface StoreColor {
+  name: string;
+  hex: string | null;
+  image: string | null;
+  inStock: boolean;
+  sizes: StoreColorSize[];
+}
 export interface StoreProduct {
   id: string;
   title: string;
@@ -104,6 +122,7 @@ export interface StoreProduct {
   badges: DealBadge[];
   hasVariants: boolean;
   variants: StoreVariant[];
+  colors: StoreColor[];
   totalStock: number;
   stockStatus: StockStatus;
   createdAt: string;
@@ -127,6 +146,7 @@ export interface StoreCategory {
   imagePublicId?: string | null;
   active?: boolean | null;
   sortOrder?: number | null;
+  productCount?: number;
   billboardId?: string | null;
 }
 

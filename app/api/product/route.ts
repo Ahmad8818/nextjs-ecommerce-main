@@ -33,6 +33,24 @@ export async function GET(req: Request) {
   }
 }
 
+
+/** Upload `colorImage:<colour>` files and stamp them onto matching variants. */
+async function applyColorImageUploads(formData: FormData, variants: { color?: string | null; colorImage?: string | null; colorImagePublicId?: string | null }[]) {
+  for (const [key, value] of Array.from(formData.entries())) {
+    if (!key.startsWith("colorImage:") || !(value instanceof File) || !value.name) continue;
+    const colour = key.slice("colorImage:".length).trim().toLowerCase();
+    assertValidImage(value);
+    const buffer = Buffer.from(await value.arrayBuffer());
+    const { secureUrl, publicId } = await uploadImage(buffer, "products");
+    for (const v of variants) {
+      if ((v.color ?? "").trim().toLowerCase() === colour) {
+        v.colorImage = secureUrl;
+        v.colorImagePublicId = publicId;
+      }
+    }
+  }
+}
+
 /** Admin: create a product (+ optional variants) with Cloudinary images. */
 export async function POST(req: Request) {
   const gate = await requireAdmin();
@@ -70,6 +88,7 @@ export async function POST(req: Request) {
     const parsed = productCreateSchema.safeParse(json);
     if (!parsed.success) return fromZod(parsed.error);
 
+    await applyColorImageUploads(formData, parsed.data.variants);
     const product = await createProduct(parsed.data, { imageURLs, imagePublicIds });
     return created({ msg: "Product created", product });
   } catch (error) {

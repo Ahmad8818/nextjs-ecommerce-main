@@ -14,6 +14,10 @@ import {
   type DealBadge,
   type StockStatus,
   type RawVariant,
+  groupColors,
+  propagateColorFields,
+  type StoreColor,
+  type StoreColorSize,
 } from "@/lib/services/pricing";
 import type { ProductListQuery } from "@/lib/validations/catalog";
 
@@ -34,6 +38,8 @@ const LEGACY_STOCK_SENTINEL = 999;
 
 export interface StoreVariant extends NormalizedVariant {}
 
+export { groupColors, propagateColorFields };
+export type { StoreColor, StoreColorSize };
 export interface StoreProduct {
   id: string;
   title: string;
@@ -54,6 +60,7 @@ export interface StoreProduct {
   badges: DealBadge[];
   hasVariants: boolean;
   variants: StoreVariant[];
+  colors: StoreColor[];
   totalStock: number;
   stockStatus: StockStatus;
   createdAt: string;
@@ -87,6 +94,8 @@ function rawVariantsFor(product: DbProductWithVariants): RawVariant[] {
       sizeId: v.sizeId,
       sizeName: v.sizeName,
       color: v.color,
+      colorHex: v.colorHex ?? null,
+      colorImage: v.colorImage ?? null,
       sku: v.sku,
       price: v.price,
       weightKg: v.weightKg ?? null,
@@ -154,6 +163,7 @@ export function normalizeProduct(
     badges,
     hasVariants: (product.variants?.length ?? 0) > 0,
     variants,
+    colors: groupColors(variants, product.imageURLs?.[0] ?? null),
     totalStock: stock.totalStock,
     stockStatus: stock.stockStatus,
     createdAt: product.createdAt.toISOString(),
@@ -401,6 +411,9 @@ export interface CreateProductArgs {
     sizeId?: string | null;
     sizeName?: string | null;
     color?: string | null;
+    colorHex?: string | null;
+    colorImage?: string | null;
+    colorImagePublicId?: string | null;
     sku: string;
     price: number;
     weightKg: number;
@@ -440,10 +453,13 @@ export async function createProduct(input: CreateProductArgs, images: ProductWri
         : undefined,
       variants: input.variants.length
         ? {
-            create: input.variants.map((v) => ({
+            create: propagateColorFields(input.variants).map((v) => ({
               sizeId: v.sizeId || undefined,
               sizeName: v.sizeName || undefined,
               color: v.color || undefined,
+              colorHex: v.colorHex || undefined,
+              colorImage: v.colorImage || undefined,
+              colorImagePublicId: v.colorImagePublicId || undefined,
               sku: v.sku,
               price: v.price,
               weightKg: v.weightKg,
@@ -473,6 +489,9 @@ export interface UpdateProductArgs {
     sizeId?: string | null;
     sizeName?: string | null;
     color?: string | null;
+    colorHex?: string | null;
+    colorImage?: string | null;
+    colorImagePublicId?: string | null;
     sku: string;
     price: number;
     weightKg: number;
@@ -543,7 +562,7 @@ export async function updateProduct(
     if (toDelete.length) {
       await db.productVariant.deleteMany({ where: { id: { in: toDelete } } });
     }
-    for (const v of input.variants) {
+    for (const v of propagateColorFields(input.variants)) {
       if (v.id) {
         await db.productVariant.update({
           where: { id: v.id },
@@ -551,6 +570,9 @@ export async function updateProduct(
             sizeId: v.sizeId || null,
             sizeName: v.sizeName || null,
             color: v.color || null,
+            colorHex: v.colorHex || null,
+            colorImage: v.colorImage || null,
+            colorImagePublicId: v.colorImagePublicId || null,
             sku: v.sku,
             price: v.price,
             weightKg: v.weightKg,
@@ -566,6 +588,9 @@ export async function updateProduct(
             sizeId: v.sizeId || undefined,
             sizeName: v.sizeName || undefined,
             color: v.color || undefined,
+            colorHex: v.colorHex || undefined,
+            colorImage: v.colorImage || undefined,
+            colorImagePublicId: v.colorImagePublicId || undefined,
             sku: v.sku,
             price: v.price,
             weightKg: v.weightKg,

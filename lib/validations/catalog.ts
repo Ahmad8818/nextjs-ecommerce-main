@@ -48,6 +48,9 @@ export const variantInputSchema = z.object({
   sizeId: optionalId,
   sizeName: z.string().trim().max(40).optional().nullable(),
   color: z.string().trim().max(40).optional().nullable(),
+  colorHex: z.string().trim().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Colour hex must look like #RRGGBB").optional().nullable(),
+  colorImage: z.string().trim().url().max(2048).optional().nullable(),
+  colorImagePublicId: z.string().trim().max(512).optional().nullable(),
   sku: z
     .string()
     .trim()

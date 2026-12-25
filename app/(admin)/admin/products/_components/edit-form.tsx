@@ -14,6 +14,7 @@ import VariantEditor, {
   type VariantRow,
   rowsFromVariants,
   serializeVariants,
+  appendColorImageFiles,
   validateVariants,
 } from "./variant-editor";
 
@@ -168,6 +169,7 @@ const EditForm = ({ productId, data, onSubmit }: EditFormProps) => {
 
     const formData = new FormData();
     newFiles.forEach((file) => formData.append("files", file));
+    appendColorImageFiles(formData, variants);
     formData.append("requestData", JSON.stringify(requestData));
 
     try {

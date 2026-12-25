@@ -13,6 +13,7 @@ import VariantEditor, {
   type CategorySize,
   type VariantRow,
   serializeVariants,
+  appendColorImageFiles,
   validateVariants,
 } from "../../_components/variant-editor";
 
@@ -107,6 +108,7 @@ const AddProduct = () => {
 
     const formData = new FormData();
     form.files.forEach((file) => formData.append("files", file));
+    appendColorImageFiles(formData, variants);
     formData.append("requestData", JSON.stringify(requestData));
 
     try {

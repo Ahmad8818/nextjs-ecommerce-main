@@ -37,6 +37,24 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
+
+/** Upload `colorImage:<colour>` files and stamp them onto matching variants. */
+async function applyColorImageUploads(formData: FormData, variants: { color?: string | null; colorImage?: string | null; colorImagePublicId?: string | null }[]) {
+  for (const [key, value] of Array.from(formData.entries())) {
+    if (!key.startsWith("colorImage:") || !(value instanceof File) || !value.name) continue;
+    const colour = key.slice("colorImage:".length).trim().toLowerCase();
+    assertValidImage(value);
+    const buffer = Buffer.from(await value.arrayBuffer());
+    const { secureUrl, publicId } = await uploadImage(buffer, "products");
+    for (const v of variants) {
+      if ((v.color ?? "").trim().toLowerCase() === colour) {
+        v.colorImage = secureUrl;
+        v.colorImagePublicId = publicId;
+      }
+    }
+  }
+}
+
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   const gate = await requireAdmin();
   if (gate instanceof NextResponse) return gate;
@@ -92,6 +110,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       return badRequest("A product must have at least one image");
     }
 
+    if (update.variants) await applyColorImageUploads(formData, update.variants);
     const product = await updateProduct(id, update, keptURLs, keptPublicIds);
 
     // Best-effort cleanup of removed Cloudinary assets.

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CarouselFeatured from "@/components/CarouselFeatured";
-import { CarouselSpacing } from "@/components/CarouselSpacing";
+import CategoryCards from "@/components/store/category-cards";
 import DealsSection from "@/components/deals-section";
 import Footer from "@/components/footer";
 import HeroSlider, { HeroSlide } from "@/components/hero-slider";
@@ -89,7 +89,7 @@ const HomePage = async () => {
       {categories.length > 0 && (
         <>
           <TitleHeader title="Top Category" url="/shop" />
-          <CarouselSpacing data={categories} />
+          <CategoryCards data={categories} />
         </>
       )}
 

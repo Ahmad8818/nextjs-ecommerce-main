@@ -197,7 +197,7 @@ export async function priceCart(items: CartLineInput[]): Promise<CartQuote> {
       realVariantId: variant.isSynthetic ? null : variant.id,
       productId: product.id,
       title: product.title,
-      image: product.image,
+      image: variant.colorImage ?? product.image,
       category: product.category,
       sku: variant.sku,
       sizeName: variant.sizeName,

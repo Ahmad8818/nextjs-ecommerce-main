@@ -10,11 +10,19 @@ import { db } from "@/lib/db";
 /** Legacy docs (active == null) are treated as active. */
 const activeWhere = { OR: [{ active: true }, { active: null }] };
 
-export function listCategories(activeOnly = false) {
-  return db.category.findMany({
+export async function listCategories(activeOnly = false) {
+  const categories = await db.category.findMany({
     where: activeOnly ? activeWhere : undefined,
     orderBy: [{ sortOrder: "asc" }, { category: "asc" }],
   });
+  // Active product count per category for category cards (one grouped query).
+  const counts = await db.product.groupBy({
+    by: ["categoryId"],
+    where: { OR: [{ active: true }, { active: null }] },
+    _count: { _all: true },
+  }).catch(() => [] as { categoryId: string; _count: { _all: number } }[]);
+  const byId = new Map(counts.map((c: { categoryId: string; _count: { _all: number } }) => [c.categoryId, c._count._all]));
+  return categories.map((c: (typeof categories)[number]) => ({ ...c, productCount: byId.get(c.id) ?? 0 }));
 }
 
 export function listBillboards(activeOnly = false) {

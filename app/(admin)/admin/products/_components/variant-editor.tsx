@@ -24,6 +24,11 @@ export interface VariantRow {
   sizeId: string | null;
   sizeName: string | null;
   color: string;
+  colorHex: string;
+  colorImage: string;
+  colorImagePublicId: string;
+  /** New colour photo to upload on save (never serialized to JSON). */
+  colorImageFile: File | null;
   sku: string;
   price: string;
   weightKg: string;
@@ -46,6 +51,10 @@ export function newVariantRow(): VariantRow {
     sizeId: null,
     sizeName: null,
     color: "",
+    colorHex: "",
+    colorImage: "",
+    colorImagePublicId: "",
+    colorImageFile: null,
     sku: "",
     price: "",
     weightKg: "0.5",
@@ -62,6 +71,9 @@ export function rowsFromVariants(
     sizeId?: string | null;
     sizeName?: string | null;
     color?: string | null;
+    colorHex?: string | null;
+    colorImage?: string | null;
+    colorImagePublicId?: string | null;
     sku: string;
     price: number;
     weightKg?: number | null;
@@ -76,6 +88,10 @@ export function rowsFromVariants(
     sizeId: v.sizeId ?? null,
     sizeName: v.sizeName ?? null,
     color: v.color ?? "",
+    colorHex: v.colorHex ?? "",
+    colorImage: v.colorImage ?? "",
+    colorImagePublicId: v.colorImagePublicId ?? "",
+    colorImageFile: null,
     sku: v.sku,
     price: String(v.price ?? ""),
     weightKg: String(v.weightKg ?? 0.5),
@@ -91,6 +107,9 @@ export interface SerializedVariant {
   sizeId: string | null;
   sizeName: string | null;
   color: string | null;
+  colorHex: string | null;
+  colorImage: string | null;
+  colorImagePublicId: string | null;
   sku: string;
   price: number;
   weightKg: number;
@@ -108,6 +127,9 @@ export function serializeVariants(rows: VariantRow[]): SerializedVariant[] {
       sizeId: r.sizeId || null,
       sizeName: r.sizeName?.trim() ? r.sizeName.trim() : null,
       color: r.color.trim() ? r.color.trim() : null,
+      colorHex: r.colorHex.trim() ? r.colorHex.trim() : null,
+      colorImage: r.colorImage.trim() ? r.colorImage.trim() : null,
+      colorImagePublicId: r.colorImagePublicId.trim() ? r.colorImagePublicId.trim() : null,
       sku: r.sku.trim(),
       price: Number(r.price) || 0,
       weightKg: Number(r.weightKg) || 0.5,
@@ -115,6 +137,21 @@ export function serializeVariants(rows: VariantRow[]): SerializedVariant[] {
       lowStockThreshold: Math.max(0, Math.trunc(Number(r.lowStockThreshold) || 0)),
       active: r.active,
     }));
+}
+
+/**
+ * Append pending colour-photo uploads to the product FormData.
+ * Key format `colorImage:<colour-lowercase>`; the API uploads to Cloudinary
+ * and applies the image to every size row of that colour.
+ */
+export function appendColorImageFiles(formData: FormData, rows: VariantRow[]) {
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const color = r.color.trim().toLowerCase();
+    if (!color || !r.colorImageFile || seen.has(color)) continue;
+    seen.add(color);
+    formData.append(`colorImage:${color}`, r.colorImageFile);
+  }
 }
 
 /**
@@ -130,6 +167,8 @@ export function validateVariants(rows: VariantRow[]): string | null {
       return `SKU "${v.sku}" may only use letters, numbers, . _ -`;
     if (v.price <= 0) return `Variant "${v.sku}" needs a price greater than 0.`;
     if (!Number.isFinite(v.weightKg) || v.weightKg <= 0) return `Variant "${v.sku}" needs a weight greater than 0 KG.`;
+    if (v.colorHex && !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v.colorHex))
+      return `Colour hex for "${v.sku}" must look like #RRGGBB.`;
     const key = v.sku.toLowerCase();
     if (seen.has(key)) return `Duplicate SKU "${v.sku}".`;
     seen.add(key);
@@ -292,6 +331,48 @@ const VariantEditor = ({ rows, onChange, categorySizes }: VariantEditorProps) =>
           </table>
         </div>
       )}
+
+      {/* Colour icons: one hex + photo per colour, shared across its sizes.
+          Card shows this photo when the colour icon is hovered/tapped;
+          without it the card falls back to the main product photo. */}
+      {(() => {
+        const colours = Array.from(new Map(rows.filter(r=>r.color.trim()).map(r=>[r.color.trim().toLowerCase(), r])).values());
+        if (colours.length === 0) return null;
+        const patchColour = (name: string, patch: Partial<VariantRow>) =>
+          onChange(rows.map(r => r.color.trim().toLowerCase() === name ? { ...r, ...patch } : r));
+        return (
+          <div className="mt-4 rounded-md border border-dashed p-3">
+            <p className="text-sm font-semibold">Colour icons (card)</p>
+            <p className="text-xs text-neutral-500">Photo + hex per colour. Applies to all sizes of that colour. No photo = main product photo is shown.</p>
+            <div className="mt-2 space-y-2">
+              {colours.map(r => {
+                const name = r.color.trim().toLowerCase();
+                const preview = r.colorImageFile ? URL.createObjectURL(r.colorImageFile) : r.colorImage;
+                return (
+                  <div key={name} className="flex flex-wrap items-center gap-2">
+                    <span className="w-28 truncate text-sm font-medium capitalize">{r.color.trim()}</span>
+                    {preview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={preview} alt="" className="h-9 w-9 rounded-full border object-cover" />
+                    ) : (
+                      <span className="h-9 w-9 rounded-full border" style={{ backgroundColor: r.colorHex || "#e5e5e5" }} />
+                    )}
+                    <input type="color" aria-label={`${r.color} hex`} className="h-9 w-10 cursor-pointer rounded border"
+                      value={/^#[0-9a-fA-F]{6}$/.test(r.colorHex) ? r.colorHex : "#000000"}
+                      onChange={(e)=>patchColour(name,{colorHex:e.target.value})} />
+                    <Input className="h-9 w-24" placeholder="#RRGGBB" value={r.colorHex}
+                      onChange={(e)=>patchColour(name,{colorHex:e.target.value})} />
+                    <Input className="h-9 w-56" placeholder="Colour photo URL (or upload →)" value={r.colorImage}
+                      onChange={(e)=>patchColour(name,{colorImage:e.target.value, colorImagePublicId:""})} />
+                    <input type="file" accept="image/*" aria-label={`Upload ${r.color} photo`} className="text-xs"
+                      onChange={(e)=>patchColour(name,{colorImageFile:e.target.files?.[0] ?? null})} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

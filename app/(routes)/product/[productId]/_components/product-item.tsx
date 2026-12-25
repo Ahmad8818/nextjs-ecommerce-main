@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Gallery from "@/components/gallery/gallery";
 import Info from "@/components/gallery/info";
 import Container from "@/components/ui/container";
@@ -70,7 +72,7 @@ const ProductItem = () => {
           <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
             <Gallery images={product.imageURLs} />
             <div className="mt-10 px-4 sm:mt-16 sm:px-0 lg:mt-0">
-              <Info data={product} />
+              <Suspense fallback={null}><Info data={product} /></Suspense>
             </div>
           </div>
 

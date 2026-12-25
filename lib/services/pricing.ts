@@ -30,6 +30,8 @@ export interface RawVariant {
   sizeId?: string | null;
   sizeName?: string | null;
   color?: string | null;
+  colorHex?: string | null;
+  colorImage?: string | null;
   sku: string;
   price: number;
   weightKg?: number | null;
@@ -45,6 +47,8 @@ export interface NormalizedVariant {
   sizeId: string | null;
   sizeName: string | null;
   color: string | null;
+  colorHex: string | null;
+  colorImage: string | null;
   sku: string;
   price: number; // original / pre-deal
   weightKg: number | null;
@@ -179,6 +183,8 @@ export function normalizeVariant(
     sizeId: raw.sizeId ?? null,
     sizeName: raw.sizeName ?? null,
     color: raw.color ?? null,
+    colorHex: raw.colorHex ?? null,
+    colorImage: raw.colorImage ?? null,
     sku: raw.sku,
     price,
     weightKg: raw.weightKg ?? null,
@@ -288,4 +294,35 @@ export function aggregateStock(variants: NormalizedVariant[]): {
     if (v.lowStockThreshold > maxThreshold) maxThreshold = v.lowStockThreshold;
   });
   return { totalStock: total, stockStatus: stockStatusFor(total, maxThreshold) };
+}
+
+// ── Colour grouping for product cards ──
+export interface StoreColorSize {
+  variantId: string; sizeName: string | null; sku: string;
+  price: number; effectivePrice: number; availableQuantity: number; inStock: boolean;
+}
+export interface StoreColor {
+  name: string; hex: string | null; image: string | null; inStock: boolean;
+  sizes: StoreColorSize[];
+}
+/** Group active variants into card colours (first-seen order). */
+export function groupColors(variants: NormalizedVariant[], fallbackImage: string | null): StoreColor[] {
+  const map = new Map<string, StoreColor>();
+  for (const v of variants) {
+    if (!v.active || !v.color) continue;
+    const key = v.color.trim().toLowerCase();
+    let c = map.get(key);
+    if (!c) { c = { name: v.color.trim(), hex: v.colorHex, image: v.colorImage ?? fallbackImage, inStock: false, sizes: [] }; map.set(key, c); }
+    if (!c.hex && v.colorHex) c.hex = v.colorHex;
+    if (v.colorImage) c.image = v.colorImage;
+    if (v.inStock) c.inStock = true;
+    c.sizes.push({ variantId: v.id, sizeName: v.sizeName, sku: v.sku, price: v.price, effectivePrice: v.effectivePrice, availableQuantity: v.availableQuantity, inStock: v.inStock });
+  }
+  return Array.from(map.values());
+}
+/** Same colour across sizes shares image/hex: fill blanks from any sibling row. */
+export function propagateColorFields<T extends { color?: string | null; colorHex?: string | null; colorImage?: string | null; colorImagePublicId?: string | null }>(variants: T[]): T[] {
+  const byColor = new Map<string, T>();
+  for (const v of variants) { const k=(v.color??"").trim().toLowerCase(); if(k && (v.colorImage||v.colorHex) && !byColor.has(k)) byColor.set(k,v); }
+  return variants.map(v=>{ const s=byColor.get((v.color??"").trim().toLowerCase()); return s?{...v,colorHex:v.colorHex??s.colorHex??null,colorImage:v.colorImage??s.colorImage??null,colorImagePublicId:v.colorImagePublicId??s.colorImagePublicId??null}:v; });
 }

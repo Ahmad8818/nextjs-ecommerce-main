@@ -35,6 +35,7 @@ export interface AddToCartArgs {
   unitPrice: number;
   availableStock: number;
   quantity?: number;
+  toastMessage?: string;
 }
 
 interface CartStore {
@@ -74,7 +75,7 @@ const useCart = create(
             availableStock: data.availableStock,
           };
           set({ items: updated });
-          toast.success("Cart updated.");
+          toast.success(data.toastMessage ?? "Cart updated.");
           return;
         }
 
@@ -102,7 +103,7 @@ const useCart = create(
             },
           ],
         });
-        toast.success("Item added to cart.");
+        toast.success(data.toastMessage ?? "Item added to cart.");
       },
 
       increment: (key: string) => {

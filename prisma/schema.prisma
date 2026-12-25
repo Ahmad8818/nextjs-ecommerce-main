@@ -200,6 +200,11 @@ model ProductVariant {
   size              Size?   @relation(fields: [sizeId], references: [id])
   sizeName          String?
   color             String?
+  // Colour-card fields (optional; legacy docs read as null). Same colour
+  // across sizes shares one image/hex — service propagates on write.
+  colorHex          String?
+  colorImage        String?
+  colorImagePublicId String?
   sku               String  @unique
   price             Float
   weightKg          Float?

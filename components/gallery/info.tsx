@@ -1,7 +1,8 @@
 "use client";
 
 import { ShoppingBag, ShieldCheck, Truck, RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 
 import { Button } from "../ui/button";
@@ -46,8 +47,17 @@ const Info: React.FC<InfoProps> = ({ data }) => {
   // one just annotates the cart line — it does not select a variant.
   const legacySizes = !data.hasVariants ? data.legacySizes : [];
 
+  const searchParams = useSearchParams();
+  const preselectVariantId = searchParams.get("variant");
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  // Card quick-add / colour click carries the exact variant over.
+  useEffect(() => {
+    if (!preselectVariantId) return;
+    const v = activeVariants.find((x) => x.id === preselectVariantId);
+    if (v) { setSelectedSize(v.sizeName); setSelectedColor(v.color); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preselectVariantId, data.id]);
   const [legacySize, setLegacySize] = useState<string | null>(null);
 
   // The variant matching the current selection (real variants only).
@@ -97,7 +107,7 @@ const Info: React.FC<InfoProps> = ({ data }) => {
       productId: data.id,
       variantId: v.id,
       title: data.title,
-      image: data.image,
+      image: v.colorImage ?? data.image,
       category: data.category,
       sku: v.sku,
       sizeName: data.hasVariants ? v.sizeName : legacySize,
